@@ -35,9 +35,12 @@ class GameViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             repository.gameState.collect { state ->
+                val currentMin = state.current_bid?.let { it.amount + 10 } ?: 150
+                val adjustedBid = maxOf(_uiState.value.bidAmount, currentMin)
                 _uiState.value = _uiState.value.copy(
                     gameState = state,
                     phase = GamePhase.from(state.phase),
+                    bidAmount = adjustedBid.coerceAtMost(304),
                 )
             }
         }
@@ -50,8 +53,12 @@ class GameViewModel @Inject constructor(
                     _uiState.value = _uiState.value.copy(error = null)
                 } else {
                     val error = repository.parseError(message)
-                    if (error != null && error.shouldReconnect) {
-                        repository.requestReconnect()
+                    if (error != null) {
+                        if (error.shouldReconnect) {
+                            repository.requestReconnect()
+                        } else {
+                            _uiState.value = _uiState.value.copy(error = error.message)
+                        }
                     }
                 }
             }
@@ -67,7 +74,10 @@ class GameViewModel @Inject constructor(
 
     // Bidding
     fun setBidAmount(amount: Int) {
-        _uiState.value = _uiState.value.copy(bidAmount = amount.coerceIn(150, 304))
+        val minBid = _uiState.value.gameState.current_bid?.let { it.amount + 10 } ?: 150
+        _uiState.value = _uiState.value.copy(
+            bidAmount = amount.coerceIn(minBid, 304)
+        )
     }
 
     fun placeBid() {

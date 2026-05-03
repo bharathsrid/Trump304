@@ -12,11 +12,13 @@ import androidx.compose.ui.unit.sp
 fun BidSelector(
     currentBid: Int?,
     bidAmount: Int,
+    minBid: Int = 150,
     isMyTurn: Boolean,
     onBidChanged: (Int) -> Unit,
     onBid: () -> Unit,
     onPass: () -> Unit,
     modifier: Modifier = Modifier,
+    error: String? = null,
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -32,6 +34,11 @@ fun BidSelector(
 
         if (isMyTurn) {
             Text(
+                text = "Min: $minBid",
+                style = MaterialTheme.typography.bodySmall,
+            )
+
+            Text(
                 text = "Your bid: $bidAmount",
                 fontSize = 32.sp,
                 color = MaterialTheme.colorScheme.secondary,
@@ -44,8 +51,8 @@ fun BidSelector(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Button(
-                    onClick = { onBidChanged((bidAmount - 10).coerceAtLeast(150)) },
-                    enabled = bidAmount > 150,
+                    onClick = { onBidChanged((bidAmount - 10).coerceAtLeast(minBid)) },
+                    enabled = bidAmount > minBid,
                 ) {
                     Text("-10")
                 }
@@ -68,6 +75,7 @@ fun BidSelector(
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                     ),
+                    enabled = bidAmount >= minBid,
                 ) {
                     Text("Bid $bidAmount")
                 }
@@ -75,6 +83,15 @@ fun BidSelector(
                 OutlinedButton(onClick = onPass) {
                     Text("Pass")
                 }
+            }
+
+            if (error != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = error,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         } else {
             Text(

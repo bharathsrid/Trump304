@@ -547,7 +547,18 @@ const WS_URL = 'wss://34f9d1kst8.execute-api.ap-south-1.amazonaws.com/prod';
 
 const SUITS = { hearts: '\u2665', diamonds: '\u2666', clubs: '\u2663', spades: '\u2660' };
 const SUIT_COLORS = { hearts: 'red', diamonds: 'red', clubs: 'black', spades: 'black' };
+const SUIT_ORDER = ['hearts', 'spades', 'diamonds', 'clubs']; // red-black-red-black
 const RANK_POINTS = { J: 30, '9': 20, A: 11, '10': 10, K: 3, Q: 2, '8': 0, '7': 0 };
+
+function sortHand(cards) {
+  return [...cards].sort((a, b) => {
+    const pa = parseCard(a), pb = parseCard(b);
+    const siA = SUIT_ORDER.indexOf(pa.suit);
+    const siB = SUIT_ORDER.indexOf(pb.suit);
+    if (siA !== siB) return siA - siB;
+    return (RANK_POINTS[pb.rank] || 0) - (RANK_POINTS[pa.rank] || 0);
+  });
+}
 
 let state = {
   playerName: '',
@@ -631,7 +642,7 @@ $('btn-create').addEventListener('click', async () => {
     state.playerId = data.player_id;
     state.seat = data.seat;
     state.wsUrl = data.websocket_url; // Use URL from server
-    goToLobby(true);
+    goToLobby(true, [{ player_id: data.player_id, name: name, seat: data.seat }], data.mode);
   } catch (e) {
     showError(e.message);
   }
@@ -653,7 +664,7 @@ $('btn-join').addEventListener('click', async () => {
     state.playerId = data.player_id;
     state.seat = data.seat;
     state.wsUrl = data.websocket_url; // Use URL from server
-    goToLobby(false);
+    goToLobby(false, data.players || [{ player_id: data.player_id, name: name, seat: data.seat }], data.mode);
   } catch (e) {
     showError(e.message);
   }
@@ -661,11 +672,12 @@ $('btn-join').addEventListener('click', async () => {
 });
 
 // ---- LOBBY ----
-function goToLobby(isHost) {
+function goToLobby(isHost, initialPlayers, mode) {
   hide('home-screen');
   show('lobby-screen');
   $('lobby-code').textContent = state.gameCode;
   state.isHost = isHost;
+  updateLobbyPlayers(initialPlayers || [], mode || state.selectedMode);
   connectWS();
 }
 
@@ -897,7 +909,7 @@ function renderTimer(gs) {
 // ---- HAND ----
 function renderHand(gs) {
   const hand = $('hand-cards');
-  const cards = gs.your_hand || [];
+  const cards = sortHand(gs.your_hand || []);
   const valid = gs.valid_cards || [];
   const isPlayPhase = gs.phase === 'PLAYING' && gs.turn_seat === gs.your_seat;
 
@@ -978,7 +990,7 @@ function renderTrumpSelection(gs, area, actions) {
   html += '</div>';
 
   if (state.selectedTrumpSuit) {
-    const suitCards = (gs.your_hand || []).filter(c => parseCard(c).suit === state.selectedTrumpSuit);
+    const suitCards = sortHand((gs.your_hand || []).filter(c => parseCard(c).suit === state.selectedTrumpSuit));
     html += '<div class="subtitle" style="margin-top:8px;">Select trump card</div><div class="trump-cards">';
     suitCards.forEach(c => {
       const sel = state.selectedCard === c ? 'selected' : '';

@@ -171,10 +171,11 @@ def _on_connect(event, connection_id: str) -> dict:
         endpoint_url=endpoint_url,
     )
 
-    # Send personalized game state to ALL connected players, including the new one.
-    # API Gateway WebSocket connections are ready to receive immediately after $connect.
+    # Broadcast updated game state to OTHER connected players.
+    # Skip the new connection — its initial state comes from the REST API response
+    # and sending to it too early can fail + delete the just-stored connection entry.
     for p in state.players:
-        if p.connection_id:
+        if p.connection_id and p.connection_id != connection_id:
             view = get_player_view(state, p.seat)
             _send(apigw, p.connection_id, {"event": "game_state", **view})
 
@@ -343,14 +344,24 @@ def _broadcast_event(state, event_data: dict, apigw) -> None:
             _send(apigw, player.connection_id, event_data)
 
 
-def _send(apigw, connection_id: str, data: dict) -> None:
+def _json_default(obj):
+    """Handle Decimal and other types that json.dumps can't serialize."""
+    from decimal import Decimal
+    if isinstance(obj, Decimal):
+        return int(obj)
+    raise TypeError(f"Object of type {type(obj)} is not JSON serializable")
+
+
+def _send(apigw, connection_id: str, data: dict, skip_delete: bool = False) -> None:
     """Send a message to a WebSocket connection."""
     try:
         apigw.post_to_connection(
             ConnectionId=connection_id,
-            Data=json.dumps(data).encode("utf-8"),
+            Data=json.dumps(data, default=_json_default).encode("utf-8"),
         )
     except apigw.exceptions.GoneException:
+        if skip_delete:
+            return
         # Connection truly gone — clean up (use low-level client)
         try:
             _dynamodb_client.delete_item(

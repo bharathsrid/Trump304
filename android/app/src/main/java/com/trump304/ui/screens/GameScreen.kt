@@ -75,18 +75,31 @@ fun GameScreen(
         // Timer
         TimerBar(isMyTurn = isMyTurn && phase == GamePhase.PLAYING)
 
+        // Error display
+        if (uiState.error != null) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = uiState.error!!,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+
         Spacer(modifier = Modifier.weight(1f))
 
         // Main play area
         when (phase) {
             GamePhase.BIDDING -> {
+                val minBid = (gs.current_bid?.amount ?: 150) + if (gs.current_bid != null) 10 else 0
                 BidSelector(
                     currentBid = gs.current_bid?.amount,
                     bidAmount = uiState.bidAmount,
+                    minBid = minBid,
                     isMyTurn = gs.bid_turn_seat == gs.your_seat,
                     onBidChanged = viewModel::setBidAmount,
                     onBid = viewModel::placeBid,
                     onPass = viewModel::passBid,
+                    error = uiState.error,
                 )
             }
 
@@ -243,7 +256,15 @@ private fun TrumpSelectionView(
             Spacer(modifier = Modifier.height(8.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                hand.filter { it.endsWith("_$selectedSuit") }.forEach { cardId ->
+                val suitCards = hand.filter { it.endsWith("_$selectedSuit") }
+                    .sortedByDescending { cardId ->
+                        val rank = cardId.substringBefore("_")
+                        when (rank) {
+                            "J" -> 30; "9" -> 20; "A" -> 11; "10" -> 10
+                            "K" -> 3; "Q" -> 2; else -> 0
+                        }
+                    }
+                suitCards.forEach { cardId ->
                     CardView(
                         cardId = cardId,
                         isSelected = selectedCard == cardId,

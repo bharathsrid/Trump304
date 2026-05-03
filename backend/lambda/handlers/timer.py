@@ -72,11 +72,18 @@ def handler(event, context):
     return {"statusCode": 200}
 
 
+def _json_default(obj):
+    from decimal import Decimal
+    if isinstance(obj, Decimal):
+        return int(obj)
+    raise TypeError(f"Object of type {type(obj)} is not JSON serializable")
+
+
 def _send(apigw, connection_id: str, data: dict) -> None:
     try:
         apigw.post_to_connection(
             ConnectionId=connection_id,
-            Data=json.dumps(data).encode("utf-8"),
+            Data=json.dumps(data, default=_json_default).encode("utf-8"),
         )
     except Exception:
         pass

@@ -81,12 +81,12 @@ def deserialize_game_state(item: dict) -> GameState:
 
     # Bids
     state.bids = [
-        Bid(seat=int(b["seat"]), amount=b["amount"])
+        Bid(seat=int(b["seat"]), amount=int(b["amount"]))
         for b in item.get("bids", [])
     ]
     if item.get("current_bid"):
         cb = item["current_bid"]
-        state.current_bid = Bid(seat=int(cb["seat"]), amount=cb["amount"])
+        state.current_bid = Bid(seat=int(cb["seat"]), amount=int(cb["amount"]))
     state.bid_turn_seat = int(item["bid_turn_seat"]) if item.get("bid_turn_seat") is not None else None
 
     # Trump
