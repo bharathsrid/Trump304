@@ -10,7 +10,7 @@ import boto3
 from game_logic.game import handle_timeout, get_player_view
 from game_logic.models import GamePhase
 
-dynamodb = boto3.resource("dynamodb", region_name=os.environ.get("AWS_REGION", "ap-south-1"))
+dynamodb = boto3.resource("dynamodb", region_name=os.environ.get("AWS_REGION_OVERRIDE", os.environ.get("AWS_REGION", "ap-south-1")))
 games_table = dynamodb.Table(os.environ.get("GAMES_TABLE", "Trump304Games"))
 connections_table = dynamodb.Table(os.environ.get("CONNECTIONS_TABLE", "Trump304Connections"))
 

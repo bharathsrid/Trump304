@@ -21,6 +21,7 @@ data class GameUiState(
     val showTrumpSelector: Boolean = false,
     val showScoreDialog: Boolean = false,
     val lastEvent: Map<String, Any>? = null,
+    val error: String? = null,
 )
 
 @HiltViewModel
@@ -46,6 +47,12 @@ class GameViewModel @Inject constructor(
                 val gameState = repository.parseGameState(message)
                 if (gameState != null) {
                     repository.updateGameState(gameState)
+                    _uiState.value = _uiState.value.copy(error = null)
+                } else {
+                    val error = repository.parseError(message)
+                    if (error != null && error.shouldReconnect) {
+                        repository.requestReconnect()
+                    }
                 }
             }
         }

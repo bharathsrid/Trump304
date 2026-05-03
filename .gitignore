@@ -8,6 +8,8 @@ build/
 .venv/
 venv/
 *.whl
+.envrc
+
 
 # Pytest
 .pytest_cache/
@@ -18,6 +20,7 @@ backend/cdk/.venv/
 
 # Node (CDK CLI)
 node_modules/
+.claude_config/
 
 # Android
 android/.gradle/

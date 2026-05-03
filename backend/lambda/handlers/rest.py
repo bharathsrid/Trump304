@@ -11,7 +11,7 @@ from boto3.dynamodb.conditions import Key
 from game_logic.game import create_game, join_game, generate_game_code
 from game_logic.models import GamePhase
 
-dynamodb = boto3.resource("dynamodb", region_name=os.environ.get("AWS_REGION", "ap-south-1"))
+dynamodb = boto3.resource("dynamodb", region_name=os.environ.get("AWS_REGION_OVERRIDE", os.environ.get("AWS_REGION", "ap-south-1")))
 games_table = dynamodb.Table(os.environ.get("GAMES_TABLE", "Trump304Games"))
 
 WEBSOCKET_URL = os.environ.get("WEBSOCKET_URL", "")

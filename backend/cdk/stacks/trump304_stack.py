@@ -36,7 +36,7 @@ class Trump304Stack(Stack):
 
         connections_table = dynamodb.Table(
             self, "ConnectionsTable",
-            table_name="Trump304Connections",
+            table_name="Trump304ConnectionsV2",
             partition_key=dynamodb.Attribute(
                 name="connection_id",
                 type=dynamodb.AttributeType.STRING,

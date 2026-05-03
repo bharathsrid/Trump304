@@ -19,6 +19,7 @@ data class LobbyUiState(
     val isHost: Boolean = false,
     val gameStarted: Boolean = false,
     val connectionStatus: String = "",
+    val error: String? = null,
 )
 
 @HiltViewModel
@@ -54,10 +55,20 @@ class LobbyViewModel @Inject constructor(
                         players = gameState.players,
                         mode = gameState.mode,
                         isHost = gameState.your_seat == 0,
+                        error = null,
                     )
                     val phase = GamePhase.from(gameState.phase)
                     if (phase != GamePhase.WAITING) {
                         _uiState.value = _uiState.value.copy(gameStarted = true)
+                    }
+                } else {
+                    val error = repository.parseError(message)
+                    if (error != null) {
+                        if (error.shouldReconnect) {
+                            repository.requestReconnect()
+                        } else {
+                            _uiState.value = _uiState.value.copy(error = error.message)
+                        }
                     }
                 }
             }
@@ -66,5 +77,9 @@ class LobbyViewModel @Inject constructor(
 
     fun startGame() {
         repository.startGame()
+    }
+
+    fun clearError() {
+        _uiState.value = _uiState.value.copy(error = null)
     }
 }

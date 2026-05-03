@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>304 Trump Card Game</title>
+<style>
+:root {
+  --bg: #1a1a2e;
+  --surface: #16213e;
+  --surface2: #0f3460;
+  --primary: #e94560;
+  --primary-hover: #ff6b81;
+  --text: #eee;
+  --text-muted: #999;
+  --green: #2ed573;
+  --orange: #ffa502;
+  --red: #ff4757;
+  --hearts: #ff4757;
+  --diamonds: #ff6b81;
+  --clubs: #2f3542;
+  --spades: #2f3542;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  transition: all 0.2s;
+}
+
+button:hover { transform: translateY(-1px); }
+button:active { transform: translateY(0); }
+button:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+.btn-primary { background: var(--primary); color: white; }
+.btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+.btn-outline { background: transparent; border: 2px solid var(--primary); color: var(--primary); }
+.btn-outline:hover:not(:disabled) { background: var(--primary); color: white; }
+.btn-green { background: var(--green); color: #111; }
+.btn-small { padding: 6px 14px; font-size: 12px; }
+
+input {
+  background: var(--surface);
+  border: 2px solid var(--surface2);
+  color: var(--text);
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+input:focus { border-color: var(--primary); }
+
+.hidden { display: none !important; }
+
+/* ---- HOME SCREEN ---- */
+#home-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  gap: 24px;
+  padding: 20px;
+}
+
+.title {
+  font-size: 36px;
+  font-weight: 800;
+  background: linear-gradient(135deg, var(--primary), var(--orange));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.subtitle { color: var(--text-muted); font-size: 14px; }
+
+.home-card {
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 24px;
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.home-card h3 { font-size: 16px; color: var(--text-muted); }
+
+.mode-buttons { display: flex; gap: 8px; }
+.mode-btn {
+  flex: 1;
+  padding: 8px;
+  background: var(--surface2);
+  color: var(--text);
+  border-radius: 8px;
+  font-weight: 600;
+}
+.mode-btn.active { background: var(--primary); }
+
+.divider {
+  width: 100%;
+  max-width: 360px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 12px;
+  position: relative;
+}
+.divider::before, .divider::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 40%;
+  height: 1px;
+  background: var(--surface2);
+}
+.divider::before { left: 0; }
+.divider::after { right: 0; }
+
+.error-msg { color: var(--red); font-size: 13px; text-align: center; }
+
+/* ---- LOBBY SCREEN ---- */
+#lobby-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  gap: 20px;
+  padding: 20px;
+}
+
+.game-code-display {
+  font-size: 48px;
+  font-weight: 800;
+  letter-spacing: 8px;
+  font-family: monospace;
+  color: var(--primary);
+}
+
+.player-list {
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 16px;
+  width: 100%;
+  max-width: 360px;
+}
+
+.player-slot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--surface2);
+}
+.player-slot:last-child { border: none; }
+
+.seat-badge {
+  background: var(--surface2);
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.connection-status {
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 20px;
+}
+.status-connected { background: var(--green); color: #111; }
+.status-connecting { background: var(--orange); color: #111; }
+.status-disconnected { background: var(--red); color: white; }
+
+/* ---- GAME SCREEN ---- */
+#game-screen {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 600px;
+  min-height: 100vh;
+  padding: 8px;
+  gap: 8px;
+}
+
+.game-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--surface);
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-size: 13px;
+}
+
+.score-bar {
+  display: flex;
+  justify-content: space-around;
+  background: var(--surface);
+  border-radius: 10px;
+  padding: 8px;
+  font-size: 13px;
+}
+
+.score-item {
+  text-align: center;
+}
+.score-item .label { color: var(--text-muted); font-size: 11px; }
+.score-item .value { font-size: 18px; font-weight: 700; }
+
+.timer-bar {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface2);
+  overflow: hidden;
+}
+.timer-fill {
+  height: 100%;
+  transition: width 1s linear, background-color 1s;
+  border-radius: 2px;
+}
+
+/* Play area */
+.play-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 200px;
+}
+
+/* Trick pile */
+.trick-pile {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  min-height: 120px;
+  align-items: center;
+}
+
+.trick-card-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.trick-card-wrapper .player-label {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* Cards */
+.card {
+  width: 60px;
+  height: 88px;
+  border-radius: 8px;
+  background: white;
+  color: #333;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 6px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+  border: 2px solid #ddd;
+  user-select: none;
+  position: relative;
+}
+
+.card.red { color: var(--hearts); }
+.card.black { color: #2f3542; }
+
+.card .rank { font-size: 14px; align-self: flex-start; }
+.card .suit-symbol { font-size: 22px; }
+.card .rank-bottom { font-size: 14px; align-self: flex-end; transform: rotate(180deg); }
+
+.card.selected {
+  border-color: var(--primary);
+  transform: translateY(-12px);
+  box-shadow: 0 8px 20px rgba(233,69,96,0.3);
+}
+
+.card.disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.card-facedown {
+  width: 60px;
+  height: 88px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #1565c0, #0d47a1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255,255,255,0.3);
+  font-weight: 800;
+  font-size: 14px;
+  border: 2px solid #1976d2;
+}
+
+/* Hand */
+.hand-area {
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 12px;
+}
+
+.hand-cards {
+  display: flex;
+  overflow-x: auto;
+  gap: 0;
+  padding: 8px 0;
+  justify-content: center;
+}
+
+.hand-cards .card {
+  margin-left: -12px;
+  flex-shrink: 0;
+}
+.hand-cards .card:first-child { margin-left: 0; }
+
+/* Bid panel */
+.bid-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.bid-amount {
+  font-size: 48px;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.bid-controls { display: flex; gap: 10px; align-items: center; }
+
+/* Trump selector */
+.trump-selector {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.suit-buttons { display: flex; gap: 12px; }
+
+.suit-btn {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  background: var(--surface2);
+  font-size: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid transparent;
+}
+.suit-btn.selected { border-color: var(--primary); background: var(--surface); }
+.suit-btn:hover { border-color: var(--primary); }
+
+.trump-cards {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* Action buttons row */
+.action-buttons {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+/* Score dialog */
+.score-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+
+.score-dialog {
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 24px;
+  width: 90%;
+  max-width: 360px;
+  text-align: center;
+}
+
+.score-dialog h2 { margin-bottom: 16px; }
+
+.score-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--surface2);
+}
+
+/* Status text */
+.status-text {
+  color: var(--text-muted);
+  font-size: 14px;
+  text-align: center;
+  padding: 20px;
+}
+
+/* Phase label */
+.phase-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+/* Responsive */
+@media (max-width: 400px) {
+  .card { width: 50px; height: 74px; }
+  .card .suit-symbol { font-size: 18px; }
+  .card .rank, .card .rank-bottom { font-size: 12px; }
+  .game-code-display { font-size: 36px; }
+}
+</style>
+</head>
+<body>
+
+<!-- HOME SCREEN -->
+<div id="home-screen">
+  <div class="title">304</div>
+  <div class="subtitle">Trump Card Game</div>
+
+  <div class="home-card">
+    <h3>Player Name</h3>
+    <input type="text" id="player-name" placeholder="Enter your name" maxlength="20" autocomplete="off">
+    <h3>Game Mode</h3>
+    <div class="mode-buttons">
+      <button class="mode-btn" data-mode="2">2P</button>
+      <button class="mode-btn" data-mode="3">3P</button>
+      <button class="mode-btn active" data-mode="4">4P</button>
+    </div>
+    <button class="btn-primary" id="btn-create" style="width:100%;margin-top:4px;">Create Game</button>
+  </div>
+
+  <div class="divider">OR</div>
+
+  <div class="home-card">
+    <h3>Join Game</h3>
+    <input type="text" id="join-code" placeholder="Game Code" maxlength="6" style="text-transform:uppercase;letter-spacing:4px;text-align:center;font-weight:700;" autocomplete="off">
+    <button class="btn-primary" id="btn-join" style="width:100%;">Join Game</button>
+  </div>
+
+  <div class="error-msg hidden" id="home-error"></div>
+</div>
+
+<!-- LOBBY SCREEN -->
+<div id="lobby-screen" class="hidden">
+  <div class="subtitle">Game Code</div>
+  <div class="game-code-display" id="lobby-code"></div>
+  <div class="subtitle">Share this code with friends!</div>
+  <div class="connection-status status-connecting" id="conn-status">Connecting...</div>
+  <div class="player-list" id="player-list"></div>
+  <button class="btn-green hidden" id="btn-start" style="width:100%;max-width:360px;">Start Game</button>
+  <div class="status-text" id="lobby-status">Waiting for players...</div>
+</div>
+
+<!-- GAME SCREEN -->
+<div id="game-screen" class="hidden">
+  <div class="game-header">
+    <span id="game-info">--</span>
+    <span id="trump-display"></span>
+    <span class="phase-label" id="phase-label">--</span>
+  </div>
+
+  <div class="score-bar">
+    <div class="score-item">
+      <div class="label">Trumper</div>
+      <div class="value" id="score-trumper">0</div>
+    </div>
+    <div class="score-item">
+      <div class="label">Bid</div>
+      <div class="value" id="score-bid">--</div>
+    </div>
+    <div class="score-item">
+      <div class="label">Opposing</div>
+      <div class="value" id="score-opposing">0</div>
+    </div>
+  </div>
+
+  <div class="timer-bar"><div class="timer-fill" id="timer-fill"></div></div>
+
+  <div class="play-area" id="play-area">
+    <!-- Dynamic content based on phase -->
+  </div>
+
+  <div class="hand-area">
+    <div class="hand-cards" id="hand-cards"></div>
+  </div>
+
+  <div class="action-buttons" id="action-buttons"></div>
+</div>
+
+<!-- SCORE OVERLAY -->
+<div class="score-overlay hidden" id="score-overlay">
+  <div class="score-dialog">
+    <h2>Game Over!</h2>
+    <div id="score-details"></div>
+    <button class="btn-primary" style="margin-top:16px;" onclick="dismissScore()">OK</button>
+  </div>
+</div>
+
+<script>
+const REST_URL = 'https://fqoxfg8bml.execute-api.ap-south-1.amazonaws.com/prod';
+const WS_URL = 'wss://34f9d1kst8.execute-api.ap-south-1.amazonaws.com/prod';
+
+const SUITS = { hearts: '\u2665', diamonds: '\u2666', clubs: '\u2663', spades: '\u2660' };
+const SUIT_COLORS = { hearts: 'red', diamonds: 'red', clubs: 'black', spades: 'black' };
+const RANK_POINTS = { J: 30, '9': 20, A: 11, '10': 10, K: 3, Q: 2, '8': 0, '7': 0 };
+
+let state = {
+  playerName: '',
+  selectedMode: 4,
+  gameCode: '',
+  playerId: '',
+  seat: -1,
+  ws: null,
+  wsUrl: '', // Will be set from API response
+  gameState: null,
+  selectedCard: null,
+  selectedTrumpSuit: null,
+  bidAmount: 150,
+  timerInterval: null,
+  timerStart: null,
+};
+
+// ---- UTILITY ----
+function $(id) { return document.getElementById(id); }
+function show(id) { $(id).classList.remove('hidden'); }
+function hide(id) { $(id).classList.add('hidden'); }
+
+function parseCard(cardId) {
+  const parts = cardId.split('_');
+  const rank = parts[0];
+  const suit = parts.slice(1).join('_');
+  return { rank, suit, id: cardId };
+}
+
+function cardHTML(cardId, opts = {}) {
+  const { rank, suit } = parseCard(cardId);
+  const color = SUIT_COLORS[suit] || 'black';
+  const symbol = SUITS[suit] || '?';
+  const classes = ['card', color];
+  if (opts.selected) classes.push('selected');
+  if (opts.disabled) classes.push('disabled');
+  const clickAttr = opts.onClick ? `onclick="${opts.onClick}"` : '';
+  return `<div class="${classes.join(' ')}" ${clickAttr}>
+    <span class="rank">${rank}</span>
+    <span class="suit-symbol">${symbol}</span>
+    <span class="rank-bottom">${rank}</span>
+  </div>`;
+}
+
+function showError(msg) {
+  $('home-error').textContent = msg;
+  show('home-error');
+}
+
+// ---- MODE SELECTION ----
+document.querySelectorAll('.mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.selectedMode = parseInt(btn.dataset.mode);
+  });
+});
+
+// ---- REST API ----
+async function apiCall(method, path, body) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(`${REST_URL}${path}`, opts);
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(err || `HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
+// ---- CREATE GAME ----
+$('btn-create').addEventListener('click', async () => {
+  const name = $('player-name').value.trim();
+  if (!name) { showError('Enter your name'); return; }
+  hide('home-error');
+  $('btn-create').disabled = true;
+  try {
+    const data = await apiCall('POST', '/games', { mode: state.selectedMode, player_name: name });
+    state.playerName = name;
+    state.gameCode = data.game_code;
+    state.playerId = data.player_id;
+    state.seat = data.seat;
+    state.wsUrl = data.websocket_url; // Use URL from server
+    goToLobby(true);
+  } catch (e) {
+    showError(e.message);
+  }
+  $('btn-create').disabled = false;
+});
+
+// ---- JOIN GAME ----
+$('btn-join').addEventListener('click', async () => {
+  const name = $('player-name').value.trim();
+  const code = $('join-code').value.trim().toUpperCase();
+  if (!name) { showError('Enter your name'); return; }
+  if (!code || code.length < 4) { showError('Enter a valid game code'); return; }
+  hide('home-error');
+  $('btn-join').disabled = true;
+  try {
+    const data = await apiCall('POST', `/games/${code}/join`, { player_name: name });
+    state.playerName = name;
+    state.gameCode = data.game_code;
+    state.playerId = data.player_id;
+    state.seat = data.seat;
+    state.wsUrl = data.websocket_url; // Use URL from server
+    goToLobby(false);
+  } catch (e) {
+    showError(e.message);
+  }
+  $('btn-join').disabled = false;
+});
+
+// ---- LOBBY ----
+function goToLobby(isHost) {
+  hide('home-screen');
+  show('lobby-screen');
+  $('lobby-code').textContent = state.gameCode;
+  state.isHost = isHost;
+  connectWS();
+}
+
+function updateLobbyPlayers(players, mode) {
+  const list = $('player-list');
+  let html = '';
+  for (let i = 0; i < (mode || 4); i++) {
+    const p = players.find(pl => pl.seat === i);
+    const name = p ? p.name + (p.seat === state.seat ? ' (You)' : '') : 'Waiting...';
+    const style = p ? '' : 'color: var(--text-muted); font-style: italic;';
+    html += `<div class="player-slot">
+      <div class="seat-badge">${i + 1}</div>
+      <span style="${style}">${name}</span>
+    </div>`;
+  }
+  list.innerHTML = html;
+}
+
+$('btn-start').addEventListener('click', () => {
+  if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+    state.ws.send(JSON.stringify({ action: 'start_game' }));
+  }
+});
+
+// ---- WEBSOCKET ----
+function connectWS() {
+  const url = `${state.wsUrl}?game_code=${state.gameCode}&player_id=${state.playerId}`;
+  const connStatus = $('conn-status');
+  connStatus.className = 'connection-status status-connecting';
+  connStatus.textContent = 'Connecting...';
+
+  state.ws = new WebSocket(url);
+
+  state.ws.onopen = () => {
+    connStatus.className = 'connection-status status-connected';
+    connStatus.textContent = 'Connected';
+  };
+
+  state.ws.onclose = () => {
+    connStatus.className = 'connection-status status-disconnected';
+    connStatus.textContent = 'Reconnecting...';
+    if (state.gameCode && state.playerId) {
+      setTimeout(connectWS, 1500);
+    }
+  };
+
+  state.ws.onerror = () => {
+    connStatus.className = 'connection-status status-disconnected';
+    connStatus.textContent = 'Error';
+  };
+
+  state.ws.onmessage = (event) => {
+    try {
+      const data = JSON.parse(event.data);
+      if (data.event === 'game_state') {
+        handleGameState(data);
+      } else if (data.error === 'reconnect') {
+        console.warn('Connection stale, reconnecting...');
+        state.ws.close();
+      } else if (data.error) {
+        console.warn('WS error:', data.error);
+        $('lobby-status').textContent = `Error: ${data.error}`;
+        $('lobby-status').style.color = 'var(--red)';
+      } else if (data.trump_revealed) {
+        // Trump was revealed — update display
+        if (state.gameState) {
+          state.gameState.trump_revealed = true;
+          state.gameState.trump_suit = data.suit;
+          state.gameState.trump_card = data.trump_card;
+          renderGame(state.gameState);
+        }
+      } else if (data.event === 'turn_timeout') {
+        console.log('Turn timeout for seat', data.seat, 'played', data.card_played);
+        // game_state will follow, so no explicit action needed here
+      } else if (data.event === 'bid_update') {
+        if (state.gameState) {
+          state.gameState.current_bid = data.current_bid;
+          state.gameState.bids = data.bids;
+          renderGame(state.gameState);
+        }
+      } else {
+        console.log('WS event:', data);
+      }
+    } catch (e) {
+      console.log('WS raw:', event.data);
+    }
+  };
+
+  // Keepalive ping every 15s
+  setInterval(() => {
+    if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+      state.ws.send(JSON.stringify({ action: 'ping' }));
+    }
+  }, 15000);
+}
+
+function wsSend(action, extras = {}) {
+  if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+    state.ws.send(JSON.stringify({ action, ...extras }));
+  }
+}
+
+// ---- GAME STATE HANDLER ----
+function handleGameState(gs) {
+  state.gameState = gs;
+  console.log('GameState:', gs);
+
+  // Lobby phase
+  if (gs.phase === 'WAITING') {
+    updateLobbyPlayers(gs.players || [], gs.mode);
+    const needed = gs.mode || 4;
+    const joined = (gs.players || []).length;
+    if (joined >= needed) {
+      if (state.isHost) {
+        show('btn-start');
+        $('lobby-status').textContent = 'All players joined! Ready to start.';
+      } else {
+        hide('btn-start');
+        $('lobby-status').textContent = 'All players joined! Waiting for host to start...';
+      }
+    } else {
+      hide('btn-start');
+      $('lobby-status').textContent = `Waiting for players... (${joined}/${needed})`;
+    }
+    return;
+  }
+
+  // Transition to game screen
+  if (!$('game-screen').classList.contains('hidden') === false || $('lobby-screen').classList.contains('hidden') === false) {
+    hide('lobby-screen');
+    show('game-screen');
+  }
+  hide('lobby-screen');
+  show('game-screen');
+
+  // Ensure your_seat is set from local state if not in game state
+  if (gs.your_seat === undefined || gs.your_seat === null) {
+    gs.your_seat = state.seat;
+  }
+
+  renderGame(gs);
+}
+
+// ---- RENDER GAME ----
+function renderGame(gs) {
+  // Header
+  $('game-info').textContent = `${gs.game_code || state.gameCode} | Trick ${gs.trick_number || 0}/8`;
+  $('phase-label').textContent = gs.phase;
+
+  // Trump display
+  if (gs.trump_revealed && gs.trump_suit) {
+    $('trump-display').innerHTML = `Trump: <strong style="font-size:18px;">${SUITS[gs.trump_suit]}</strong>`;
+  } else if (gs.trumper_seat !== null && gs.trumper_seat !== undefined) {
+    $('trump-display').textContent = 'Trump: Hidden';
+  } else {
+    $('trump-display').textContent = '';
+  }
+
+  // Scores
+  const tp = gs.team_tricks_points || {};
+  $('score-trumper').textContent = tp.trumper ?? 0;
+  $('score-opposing').textContent = tp.opposing ?? 0;
+  $('score-bid').textContent = gs.current_bid ? gs.current_bid.amount : '--';
+
+  // Timer
+  renderTimer(gs);
+
+  // Hand
+  renderHand(gs);
+
+  // Play area
+  const area = $('play-area');
+  const actions = $('action-buttons');
+
+  switch (gs.phase) {
+    case 'DEALING':
+      area.innerHTML = '<div class="status-text">Dealing cards...</div>';
+      actions.innerHTML = '';
+      break;
+    case 'BIDDING':
+      renderBidding(gs, area, actions);
+      break;
+    case 'TRUMP_SELECTION':
+      renderTrumpSelection(gs, area, actions);
+      break;
+    case 'CARD_EXCHANGE':
+      renderCardExchange(gs, area, actions);
+      break;
+    case 'PLAYING':
+      renderPlaying(gs, area, actions);
+      break;
+    case 'SCORING':
+      renderScoring(gs);
+      area.innerHTML = '<div class="status-text">Game Over!</div>';
+      actions.innerHTML = '';
+      break;
+    default:
+      area.innerHTML = `<div class="status-text">${gs.phase}</div>`;
+      actions.innerHTML = '';
+  }
+}
+
+// ---- TIMER ----
+function renderTimer(gs) {
+  const fill = $('timer-fill');
+  const isMyTurn = gs.turn_seat === gs.your_seat || gs.bid_turn_seat === gs.your_seat;
+  if (!isMyTurn) {
+    fill.style.width = '0%';
+    return;
+  }
+  // Simple visual timer (resets on each state update)
+  if (state.timerInterval) clearInterval(state.timerInterval);
+  state.timerStart = Date.now();
+  const totalMs = 30000;
+
+  function tick() {
+    const elapsed = Date.now() - state.timerStart;
+    const pct = Math.max(0, 100 - (elapsed / totalMs * 100));
+    fill.style.width = pct + '%';
+    if (pct > 60) fill.style.backgroundColor = 'var(--green)';
+    else if (pct > 30) fill.style.backgroundColor = 'var(--orange)';
+    else fill.style.backgroundColor = 'var(--red)';
+    if (pct <= 0) clearInterval(state.timerInterval);
+  }
+  tick();
+  state.timerInterval = setInterval(tick, 200);
+}
+
+// ---- HAND ----
+function renderHand(gs) {
+  const hand = $('hand-cards');
+  const cards = gs.your_hand || [];
+  const valid = gs.valid_cards || [];
+  const isPlayPhase = gs.phase === 'PLAYING' && gs.turn_seat === gs.your_seat;
+
+  hand.innerHTML = cards.map(cardId => {
+    const isValid = !isPlayPhase || valid.includes(cardId);
+    const isSelected = state.selectedCard === cardId;
+    return cardHTML(cardId, {
+      selected: isSelected,
+      disabled: isPlayPhase && !isValid,
+      onClick: isValid ? `selectCard('${cardId}')` : ''
+    });
+  }).join('');
+}
+
+function selectCard(cardId) {
+  state.selectedCard = state.selectedCard === cardId ? null : cardId;
+  if (state.gameState) renderHand(state.gameState);
+}
+
+// ---- BIDDING ----
+function renderBidding(gs, area, actions) {
+  const isMyTurn = gs.bid_turn_seat === gs.your_seat;
+  if (isMyTurn) {
+    area.innerHTML = `<div class="bid-panel">
+      <div class="subtitle">Your Bid</div>
+      <div class="bid-amount" id="bid-display">${state.bidAmount}</div>
+      <div class="bid-controls">
+        <button class="btn-outline btn-small" onclick="changeBid(-10)">-10</button>
+        <button class="btn-outline btn-small" onclick="changeBid(10)">+10</button>
+      </div>
+    </div>`;
+    const minBid = gs.current_bid ? gs.current_bid.amount + 10 : 150;
+    if (state.bidAmount < minBid) state.bidAmount = minBid;
+    actions.innerHTML = `
+      <button class="btn-primary" onclick="placeBid()">Bid ${state.bidAmount}</button>
+      <button class="btn-outline" onclick="passBid()">Pass</button>
+    `;
+  } else {
+    const bidder = getPlayerName(gs, gs.bid_turn_seat);
+    area.innerHTML = `<div class="status-text">Waiting for ${bidder} to bid...</div>`;
+    if (gs.current_bid) {
+      area.innerHTML += `<div style="text-align:center;margin-top:8px;">Current bid: <strong>${gs.current_bid.amount}</strong> by ${getPlayerName(gs, gs.current_bid.seat)}</div>`;
+    }
+    actions.innerHTML = '';
+  }
+}
+
+function changeBid(delta) {
+  const gs = state.gameState;
+  const minBid = gs && gs.current_bid ? gs.current_bid.amount + 10 : 150;
+  state.bidAmount = Math.max(minBid, Math.min(304, state.bidAmount + delta));
+  const el = document.getElementById('bid-display');
+  if (el) el.textContent = state.bidAmount;
+  const btns = $('action-buttons');
+  if (btns) {
+    const bidBtn = btns.querySelector('.btn-primary');
+    if (bidBtn) bidBtn.textContent = `Bid ${state.bidAmount}`;
+  }
+}
+
+function placeBid() { wsSend('bid', { amount: state.bidAmount }); }
+function passBid() { wsSend('pass'); }
+
+// ---- TRUMP SELECTION ----
+function renderTrumpSelection(gs, area, actions) {
+  const isTrumper = gs.trumper_seat === gs.your_seat;
+  if (!isTrumper) {
+    area.innerHTML = `<div class="status-text">Waiting for ${getPlayerName(gs, gs.trumper_seat)} to select trump...</div>`;
+    actions.innerHTML = '';
+    return;
+  }
+
+  let html = '<div class="trump-selector"><div class="subtitle">Select Trump Suit</div><div class="suit-buttons">';
+  for (const [suit, symbol] of Object.entries(SUITS)) {
+    const sel = state.selectedTrumpSuit === suit ? 'selected' : '';
+    html += `<button class="suit-btn ${sel}" onclick="selectTrumpSuit('${suit}')">${symbol}</button>`;
+  }
+  html += '</div>';
+
+  if (state.selectedTrumpSuit) {
+    const suitCards = (gs.your_hand || []).filter(c => parseCard(c).suit === state.selectedTrumpSuit);
+    html += '<div class="subtitle" style="margin-top:8px;">Select trump card</div><div class="trump-cards">';
+    suitCards.forEach(c => {
+      const sel = state.selectedCard === c ? 'selected' : '';
+      html += `<div class="card ${SUIT_COLORS[state.selectedTrumpSuit]} ${sel}" onclick="selectCard('${c}'); renderTrumpSelection(state.gameState, $('play-area'), $('action-buttons'));">
+        <span class="rank">${parseCard(c).rank}</span>
+        <span class="suit-symbol">${SUITS[state.selectedTrumpSuit]}</span>
+        <span class="rank-bottom">${parseCard(c).rank}</span>
+      </div>`;
+    });
+    html += '</div>';
+  }
+  html += '</div>';
+  area.innerHTML = html;
+
+  if (state.selectedTrumpSuit && state.selectedCard) {
+    actions.innerHTML = `<button class="btn-primary" onclick="confirmTrump()">Confirm Trump</button>`;
+  } else {
+    actions.innerHTML = '';
+  }
+}
+
+function selectTrumpSuit(suit) {
+  state.selectedTrumpSuit = suit;
+  state.selectedCard = null;
+  if (state.gameState) renderTrumpSelection(state.gameState, $('play-area'), $('action-buttons'));
+}
+
+function confirmTrump() {
+  if (state.selectedTrumpSuit && state.selectedCard) {
+    wsSend('select_trump', { suit: state.selectedTrumpSuit, card: state.selectedCard });
+    state.selectedTrumpSuit = null;
+    state.selectedCard = null;
+  }
+}
+
+// ---- CARD EXCHANGE ----
+function renderCardExchange(gs, area, actions) {
+  const isTrumper = gs.trumper_seat === gs.your_seat;
+  if (!isTrumper) {
+    area.innerHTML = `<div class="status-text">Waiting for ${getPlayerName(gs, gs.trumper_seat)} to exchange cards...</div>`;
+    actions.innerHTML = '';
+    return;
+  }
+  area.innerHTML = `<div class="status-text">Select 2 cards to exchange with center pile, or skip</div>`;
+  actions.innerHTML = `
+    <button class="btn-primary" onclick="exchangeCards()" id="btn-exchange" disabled>Exchange Cards</button>
+    <button class="btn-outline" onclick="skipExchange()">Skip</button>
+  `;
+  // TODO: multi-select for exchange
+}
+
+function exchangeCards() {
+  // Simplified: use selected card array
+  wsSend('exchange_cards', { cards: [] });
+}
+
+function skipExchange() { wsSend('skip_exchange'); }
+
+// ---- PLAYING ----
+function renderPlaying(gs, area, actions) {
+  // Trick pile
+  let html = '<div class="trick-pile">';
+  if (gs.current_trick && gs.current_trick.length > 0) {
+    gs.current_trick.forEach(tc => {
+      html += `<div class="trick-card-wrapper">
+        <div class="player-label">${getPlayerName(gs, tc.seat)}</div>
+        ${cardHTML(tc.card)}
+      </div>`;
+    });
+  } else {
+    html += '<div class="status-text">Play area</div>';
+  }
+  html += '</div>';
+  area.innerHTML = html;
+
+  const isMyTurn = gs.turn_seat === gs.your_seat;
+  if (isMyTurn) {
+    let btns = '';
+    btns += `<button class="btn-primary" onclick="playCard()" ${state.selectedCard ? '' : 'disabled'}>Play Card</button>`;
+    if (gs.trumper_seat !== gs.your_seat && !gs.trump_revealed) {
+      btns += `<button class="btn-outline btn-small" onclick="askTrump()">Ask Trump</button>`;
+    }
+    if (gs.trumper_seat === gs.your_seat && !gs.trump_revealed) {
+      btns += `<button class="btn-outline btn-small" onclick="revealTrump()">Reveal Trump</button>`;
+    }
+    actions.innerHTML = btns;
+  } else {
+    actions.innerHTML = `<div class="status-text">Waiting for ${getPlayerName(gs, gs.turn_seat)}...</div>`;
+  }
+}
+
+function playCard() {
+  if (state.selectedCard) {
+    wsSend('play_card', { card: state.selectedCard });
+    state.selectedCard = null;
+  }
+}
+
+function askTrump() { wsSend('ask_trump'); }
+function revealTrump() { wsSend('reveal_trump'); }
+
+// ---- SCORING ----
+function renderScoring(gs) {
+  show('score-overlay');
+  const details = $('score-details');
+  let html = '';
+  (gs.players || []).forEach(p => {
+    const score = (gs.scores || {})[String(p.seat)] || 0;
+    html += `<div class="score-row">
+      <span>${p.name}${p.seat === gs.your_seat ? ' (You)' : ''}</span>
+      <strong>${score}</strong>
+    </div>`;
+  });
+  const tp = gs.team_tricks_points || {};
+  html += `<div style="margin-top:12px; color: var(--text-muted);">
+    Trumper: ${tp.trumper ?? 0} pts | Opposing: ${tp.opposing ?? 0} pts
+  </div>`;
+  details.innerHTML = html;
+}
+
+function dismissScore() { hide('score-overlay'); }
+
+// ---- HELPERS ----
+function getPlayerName(gs, seat) {
+  if (seat === null || seat === undefined) return '???';
+  const p = (gs.players || []).find(pl => pl.seat === seat);
+  return p ? p.name : `Seat ${seat + 1}`;
+}
+</script>
+</body>
+</html>

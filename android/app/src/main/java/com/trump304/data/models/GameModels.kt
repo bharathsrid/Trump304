@@ -62,6 +62,7 @@ data class GameState(
     val center_pile_count: Int = 0,
 )
 
+@Serializable
 data class CreateGameResponse(
     val game_code: String,
     val player_id: String,
@@ -70,13 +71,14 @@ data class CreateGameResponse(
     val mode: Int,
 )
 
+@Serializable
 data class JoinGameResponse(
     val game_code: String,
     val player_id: String,
     val seat: Int,
     val websocket_url: String,
     val mode: Int,
-    val players: List<PlayerInfo>,
+    val players: List<PlayerInfo> = emptyList(),
 )
 
 enum class GamePhase {

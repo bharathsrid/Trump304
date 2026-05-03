@@ -1,5 +1,6 @@
 package com.trump304.ui.viewmodels
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.trump304.data.repository.GameRepository
@@ -44,44 +45,62 @@ class HomeViewModel @Inject constructor(
     fun createGame(onSuccess: (String) -> Unit) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
-            val result = repository.createGame(
-                mode = _uiState.value.selectedMode,
-                playerName = _uiState.value.playerName,
-            )
-            result.fold(
-                onSuccess = { code ->
-                    _uiState.value = _uiState.value.copy(isLoading = false)
-                    onSuccess(code)
-                },
-                onFailure = { e ->
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        error = e.message ?: "Failed to create game",
-                    )
-                },
-            )
+            try {
+                val result = repository.createGame(
+                    mode = _uiState.value.selectedMode,
+                    playerName = _uiState.value.playerName,
+                )
+                result.fold(
+                    onSuccess = { code ->
+                        _uiState.value = _uiState.value.copy(isLoading = false)
+                        onSuccess(code)
+                    },
+                    onFailure = { e ->
+                        Log.e("HomeViewModel", "createGame failed", e)
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            error = "${e.javaClass.simpleName}: ${e.message}",
+                        )
+                    },
+                )
+            } catch (e: Exception) {
+                Log.e("HomeViewModel", "createGame exception", e)
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    error = "${e.javaClass.simpleName}: ${e.message}",
+                )
+            }
         }
     }
 
     fun joinGame(onSuccess: (String) -> Unit) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
-            val result = repository.joinGame(
-                code = _uiState.value.joinCode,
-                playerName = _uiState.value.playerName,
-            )
-            result.fold(
-                onSuccess = { code ->
-                    _uiState.value = _uiState.value.copy(isLoading = false)
-                    onSuccess(code)
-                },
-                onFailure = { e ->
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        error = e.message ?: "Failed to join game",
-                    )
-                },
-            )
+            try {
+                val result = repository.joinGame(
+                    code = _uiState.value.joinCode,
+                    playerName = _uiState.value.playerName,
+                )
+                result.fold(
+                    onSuccess = { code ->
+                        _uiState.value = _uiState.value.copy(isLoading = false)
+                        onSuccess(code)
+                    },
+                    onFailure = { e ->
+                        Log.e("HomeViewModel", "joinGame failed", e)
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            error = "${e.javaClass.simpleName}: ${e.message}",
+                        )
+                    },
+                )
+            } catch (e: Exception) {
+                Log.e("HomeViewModel", "joinGame exception", e)
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    error = "${e.javaClass.simpleName}: ${e.message}",
+                )
+            }
         }
     }
 }

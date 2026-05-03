@@ -3,13 +3,20 @@ package com.trump304.data.repository
 import com.trump304.data.models.GameState
 import com.trump304.data.network.RestClient
 import com.trump304.data.network.WebSocketClient
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import javax.inject.Inject
 import javax.inject.Singleton
+
+data class WsError(
+    val message: String,
+    val shouldReconnect: Boolean = false,
+)
 
 @Singleton
 class GameRepository @Inject constructor(
@@ -21,6 +28,9 @@ class GameRepository @Inject constructor(
     private val _gameState = MutableStateFlow(GameState())
     val gameState: StateFlow<GameState> = _gameState.asStateFlow()
 
+    private val _wsError = MutableStateFlow<WsError?>(null)
+    val wsError: StateFlow<WsError?> = _wsError.asStateFlow()
+
     private var _gameCode: String = ""
     val gameCode: String get() = _gameCode
 
@@ -28,16 +38,17 @@ class GameRepository @Inject constructor(
     val playerId: String get() = _playerId
 
     private var _wsUrl: String = ""
+    private var reconnectInProgress = false
 
-    val wsMessages: Flow<String> = wsClient.messages
-    val connectionState: Flow<WebSocketClient.ConnectionState> = wsClient.connectionState
+    val wsMessages: SharedFlow<String> = wsClient.messages
+    val connectionState = wsClient.connectionState
 
     suspend fun createGame(mode: Int, playerName: String): Result<String> {
         val result = restClient.createGame(mode, playerName)
         return result.map { response ->
-            _gameCode = response["game_code"].toString()
-            _playerId = response["player_id"].toString()
-            _wsUrl = response["websocket_url"].toString()
+            _gameCode = response["game_code"] as String
+            _playerId = response["player_id"] as String
+            _wsUrl = response["websocket_url"] as String
             _gameCode
         }
     }
@@ -45,9 +56,9 @@ class GameRepository @Inject constructor(
     suspend fun joinGame(code: String, playerName: String): Result<String> {
         val result = restClient.joinGame(code, playerName)
         return result.map { response ->
-            _gameCode = response["game_code"].toString()
-            _playerId = response["player_id"].toString()
-            _wsUrl = response["websocket_url"].toString()
+            _gameCode = response["game_code"] as String
+            _playerId = response["player_id"] as String
+            _wsUrl = response["websocket_url"] as String
             _gameCode
         }
     }
@@ -65,8 +76,40 @@ class GameRepository @Inject constructor(
             val parsed = json.decodeFromString<GameState>(message)
             if (parsed.game_code.isNotEmpty()) parsed else null
         } catch (e: Exception) {
+            android.util.Log.e("GameRepository", "Failed to parse game state: ${e.message}")
             null
         }
+    }
+
+    fun parseError(message: String): WsError? {
+        return try {
+            val obj = json.parseToJsonElement(message).jsonObject
+            val errorMsg = obj["error"]?.jsonPrimitive?.content ?: return null
+            WsError(
+                message = errorMsg,
+                shouldReconnect = errorMsg == "reconnect",
+            )
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    fun clearError() {
+        _wsError.value = null
+    }
+
+    fun requestReconnect() {
+        if (reconnectInProgress) return
+        reconnectInProgress = true
+        android.util.Log.d("GameRepository", "Requesting reconnect - closing stale connection")
+        wsClient.closeForReconnect()
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            reconnectInProgress = false
+        }, 5000)
+    }
+
+    fun reconnect() {
+        wsClient.connect(_wsUrl, _gameCode, _playerId)
     }
 
     // Game actions
