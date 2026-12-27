@@ -58,6 +58,9 @@ data class GameState(
     val games_played: Int = 0,
     val valid_cards: List<String> = emptyList(),
     val bid_turn_seat: Int? = null,
+    val bid_round: Int = 1,
+    val bid_min: Int = 150,
+    val bid_max: Int = 190,
     val team_tricks_points: Map<String, Int> = emptyMap(),
     val center_pile_count: Int = 0,
 )

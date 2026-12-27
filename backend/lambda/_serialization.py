@@ -20,6 +20,7 @@ def serialize_game_state(state: GameState) -> dict:
         "bids": [b.to_dict() for b in state.bids],
         "current_bid": state.current_bid.to_dict() if state.current_bid else None,
         "bid_turn_seat": state.bid_turn_seat,
+        "bid_round": state.bid_round,
         "trumper_seat": state.trumper_seat,
         "trump_suit": state.trump_suit.value if state.trump_suit else None,
         "trump_card": state.trump_card.id if state.trump_card else None,
@@ -61,6 +62,7 @@ def deserialize_game_state(item: dict) -> GameState:
         exchange_done=bool(item.get("exchange_done", False)),
         trick_number=int(item.get("trick_number", 0)),
         games_played=int(item.get("games_played", 0)),
+        bid_round=int(item.get("bid_round", 1)),
         created_at=item.get("created_at"),
     )
 
@@ -81,12 +83,21 @@ def deserialize_game_state(item: dict) -> GameState:
 
     # Bids
     state.bids = [
-        Bid(seat=int(b["seat"]), amount=int(b["amount"]))
+        Bid(
+            seat=int(b["seat"]),
+            amount=int(b["amount"]) if b.get("amount") is not None else None,
+            round=int(b.get("round", 1)),
+        )
         for b in item.get("bids", [])
     ]
     if item.get("current_bid"):
         cb = item["current_bid"]
-        state.current_bid = Bid(seat=int(cb["seat"]), amount=int(cb["amount"]))
+        cb_amt = cb.get("amount")
+        state.current_bid = Bid(
+            seat=int(cb["seat"]),
+            amount=int(cb_amt) if cb_amt is not None else None,
+            round=int(cb.get("round", 1)),
+        )
     state.bid_turn_seat = int(item["bid_turn_seat"]) if item.get("bid_turn_seat") is not None else None
 
     # Trump

@@ -10,7 +10,7 @@ import boto3
 from game_logic.game import (
     start_game, handle_bid, handle_trump_selection,
     handle_card_exchange, handle_skip_exchange, handle_play_card,
-    handle_ask_trump, handle_reveal_trump, get_player_view,
+    handle_ask_trump, handle_reveal_trump, get_player_view, next_game,
 )
 from game_logic.models import GamePhase
 
@@ -88,7 +88,7 @@ def handler(event, context):
         if route_key == "$connect":
             return _on_connect(event, connection_id)
         elif route_key == "$disconnect":
-            return _on_disconnect(connection_id)
+            return _on_disconnect(event, connection_id)
         elif route_key == "$default" or route_key == "message":
             body = json.loads(event.get("body", "{}"))
             return _on_message(connection_id, body, apigw)
@@ -164,7 +164,7 @@ def _on_connect(event, connection_id: str) -> dict:
     player.connection_id = connection_id
     _save_game_state(state)
 
-    # Send current game state to the newly connected player
+    # Build WebSocket client for broadcasting to other players
     endpoint_url = f"https://{event['requestContext']['domainName']}/{event['requestContext']['stage']}"
     apigw = boto3.client(
         "apigatewaymanagementapi",
@@ -172,21 +172,26 @@ def _on_connect(event, connection_id: str) -> dict:
     )
 
     # Broadcast updated game state to OTHER connected players.
-    # Skip the new connection — its initial state comes from the REST API response
-    # and sending to it too early can fail + delete the just-stored connection entry.
     for p in state.players:
         if p.connection_id and p.connection_id != connection_id:
             view = get_player_view(state, p.seat)
             _send(apigw, p.connection_id, {"event": "game_state", **view})
 
+    # NOTE: We cannot send to this new connection yet — API Gateway
+    # does not deliver messages during $connect.  The client must send
+    # a "sync" action after onopen to receive the current game state.
+
     return {"statusCode": 200}
 
 
-def _on_disconnect(connection_id: str) -> dict:
+def _on_disconnect(event, connection_id: str) -> dict:
     """Handle WebSocket disconnection."""
     table_name = _conn_table_name()
 
-    # Look up connection using low-level client (same as $connect uses)
+    rc = event.get("requestContext", {})
+    print(f"DISCONNECT: connection_id={connection_id} reason={rc.get('disconnectReason', '?')} statusCode={rc.get('disconnectStatusCode', '?')}")
+
+    # Look up connection using low level client (same as $connect uses)
     resp = _dynamodb_client.get_item(
         TableName=table_name,
         Key={"connection_id": {"S": connection_id}},
@@ -197,18 +202,30 @@ def _on_disconnect(connection_id: str) -> dict:
         game_code = conn["game_code"]["S"]
         player_id = conn["player_id"]["S"]
 
-        # Clear connection_id from game state (player can reconnect)
+        # Clear connection_id from game state — but ONLY if it still
+        # matches this connection_id.  If the player already reconnected
+        # with a new connection_id, we must NOT clobber it (race fix).
         state = _load_game_state(game_code)
         if state:
             player = state.get_player_by_id(player_id)
             if player:
-                player.connection_id = None
-                _save_game_state(state)
+                if player.connection_id == connection_id:
+                    player.connection_id = None
+                    _save_game_state(state)
+                    print(f"DISCONNECT: Cleared connection for player {player_id}")
+                else:
+                    print(f"DISCONNECT: Skipping — player already has newer connection {player.connection_id}")
+            else:
+                print(f"DISCONNECT: Player {player_id} not found in game {game_code}")
+        else:
+            print(f"DISCONNECT: Game {game_code} not found")
 
         _dynamodb_client.delete_item(
             TableName=table_name,
             Key={"connection_id": {"S": connection_id}},
         )
+    else:
+        print(f"DISCONNECT: connection {connection_id} not in table (already cleaned up?)")
 
     return {"statusCode": 200}
 
@@ -300,7 +317,22 @@ def _on_message(connection_id: str, body: dict, apigw) -> dict:
             _broadcast_game_state(state, apigw)
             return {"statusCode": 200}
 
+    elif action == "next_game":
+        success, msg = next_game(state)
+        if success:
+            _save_game_state(state)
+            _broadcast_game_state(state, apigw)
+            return {"statusCode": 200}
+        else:
+            _send(apigw, connection_id, {"error": msg})
+            return {"statusCode": 200}
+
     elif action == "ping":
+        return {"statusCode": 200}
+
+    elif action == "sync":
+        view = get_player_view(state, seat)
+        _send(apigw, connection_id, {"event": "game_state", **view})
         return {"statusCode": 200}
 
     else:

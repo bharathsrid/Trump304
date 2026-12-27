@@ -8,6 +8,9 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import javax.inject.Inject
@@ -98,6 +101,48 @@ class GameRepository @Inject constructor(
         _wsError.value = null
     }
 
+    data class TrickResultData(
+        val winnerSeat: Int,
+        val points: Int,
+        val cards: List<Pair<Int, String>>,
+        val draws: List<Pair<Int, String>>,
+    )
+
+    fun parseTrickResult(message: String): TrickResultData? {
+        return try {
+            val obj = json.parseToJsonElement(message).jsonObject
+            if (obj["trick_won"]?.jsonPrimitive?.content == "true") {
+                val winnerSeat = obj["winner_seat"]?.jsonPrimitive?.content?.toIntOrNull() ?: return null
+                val points = obj["trick_points"]?.jsonPrimitive?.content?.toIntOrNull() ?: 0
+                val cards = mutableListOf<Pair<Int, String>>()
+                obj["trick_cards"]?.let { cardsEl ->
+                    if (cardsEl is JsonArray) {
+                        cardsEl.forEach { item ->
+                            val itemObj = item.jsonObject
+                            val seat = itemObj["seat"]?.jsonPrimitive?.content?.toIntOrNull() ?: 0
+                            val card = itemObj["card"]?.jsonPrimitive?.content ?: ""
+                            cards.add(Pair(seat, card))
+                        }
+                    }
+                }
+                val draws = mutableListOf<Pair<Int, String>>()
+                obj["draws"]?.let { drawsEl ->
+                    if (drawsEl is JsonArray) {
+                        drawsEl.forEach { item ->
+                            val itemObj = item.jsonObject
+                            val seat = itemObj["seat"]?.jsonPrimitive?.content?.toIntOrNull() ?: 0
+                            val card = itemObj["card"]?.jsonPrimitive?.content ?: ""
+                            draws.add(Pair(seat, card))
+                        }
+                    }
+                }
+                TrickResultData(winnerSeat, points, cards, draws)
+            } else null
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     fun requestReconnect() {
         if (reconnectInProgress) return
         reconnectInProgress = true
@@ -114,6 +159,7 @@ class GameRepository @Inject constructor(
 
     // Game actions
     fun startGame() = wsClient.sendAction("start_game")
+    fun syncGameState() = wsClient.sendAction("sync")
     fun placeBid(amount: Int) = wsClient.sendAction("bid", mapOf("amount" to amount))
     fun passBid() = wsClient.sendAction("pass")
     fun selectTrump(suit: String, card: String) =
@@ -125,6 +171,7 @@ class GameRepository @Inject constructor(
         wsClient.sendAction("play_card", mapOf("card" to cardId))
     fun askTrump() = wsClient.sendAction("ask_trump")
     fun revealTrump() = wsClient.sendAction("reveal_trump")
+    fun nextGame() = wsClient.sendAction("next_game")
 
     fun disconnect() {
         wsClient.disconnect()

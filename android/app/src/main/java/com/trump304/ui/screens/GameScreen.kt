@@ -21,6 +21,36 @@ fun GameScreen(
     val isMyTurn = gs.turn_seat == gs.your_seat
     val playerNames = gs.players.associate { it.seat to it.name }
 
+    LaunchedEffect(Unit) {
+        viewModel.syncGameState()
+    }
+
+    // Trick winner banner — auto-clear after 2.5s
+    // Trick winner banner — auto-clear after 2.5s, then show new card if any
+    LaunchedEffect(uiState.trickWinnerText) {
+        if (uiState.trickWinnerText != null) {
+            kotlinx.coroutines.delay(2500)
+            viewModel.clearTrickWinner()
+        }
+    }
+
+    // New card banner — shows after trick winner clears, auto-clears after 2.5s
+    LaunchedEffect(uiState.newCardText) {
+        if (uiState.newCardText != null) {
+            kotlinx.coroutines.delay(2500)
+            viewModel.clearNewCard()
+        }
+    }
+
+    // Trump reveal banner — shows the trump card to everyone, auto-clears after 2.5s
+    LaunchedEffect(uiState.trumpRevealCard) {
+        if (uiState.trumpRevealCard != null) {
+            kotlinx.coroutines.delay(2500)
+            viewModel.clearTrumpReveal()
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -45,35 +75,55 @@ fun GameScreen(
                     "clubs" -> "\u2663"; "spades" -> "\u2660"
                     else -> "?"
                 }
+                val trumpCardRank = gs.trump_card?.substringBefore("_") ?: ""
                 Text(
-                    text = "Trump: $suitSymbol",
+                    text = "Trump: $trumpCardRank $suitSymbol",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.secondary,
                 )
             }
         }
 
-        // Score display
+        // Score display — show team names with player names
+        val trumperPts = gs.team_tricks_points["trumper"] ?: 0
+        val opposingPts = gs.team_tricks_points["opposing"] ?: 0
+        val trumperSeat = gs.trumper_seat
+        val trumperName = if (trumperSeat != null) playerNames[trumperSeat] ?: "?" else "?"
+        val opposingNames = gs.players.filter { it.seat != trumperSeat }.joinToString(", ") { it.name }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
-            val trumperPts = gs.team_tricks_points["trumper"] ?: 0
-            val opposingPts = gs.team_tricks_points["opposing"] ?: 0
-            Text("Trumper: $trumperPts pts", style = MaterialTheme.typography.bodySmall)
+            Text("$trumperName (T): $trumperPts pts", style = MaterialTheme.typography.bodySmall)
             gs.current_bid?.let {
                 Text("Target: ${it.amount}", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.secondary)
             }
-            Text("Opposing: $opposingPts pts", style = MaterialTheme.typography.bodySmall)
+            Text("$opposingNames: $opposingPts pts", style = MaterialTheme.typography.bodySmall)
         }
 
         Spacer(modifier = Modifier.height(4.dp))
 
         // Timer
         TimerBar(isMyTurn = isMyTurn && phase == GamePhase.PLAYING)
+
+        // Revealed trump card — visible to everyone
+        if (gs.trump_revealed && gs.trump_card != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Trump Card:",
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                CardView(cardId = gs.trump_card)
+            }
+        }
 
         // Error display
         if (uiState.error != null) {
@@ -90,11 +140,12 @@ fun GameScreen(
         // Main play area
         when (phase) {
             GamePhase.BIDDING -> {
-                val minBid = (gs.current_bid?.amount ?: 150) + if (gs.current_bid != null) 10 else 0
                 BidSelector(
                     currentBid = gs.current_bid?.amount,
                     bidAmount = uiState.bidAmount,
-                    minBid = minBid,
+                    minBid = gs.bid_min,
+                    maxBid = gs.bid_max,
+                    bidRound = gs.bid_round,
                     isMyTurn = gs.bid_turn_seat == gs.your_seat,
                     onBidChanged = viewModel::setBidAmount,
                     onBid = viewModel::placeBid,
@@ -145,6 +196,12 @@ fun GameScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
+                // Determine if player needs to cut (has no calling-suit cards)
+                val callingSuitCard = gs.current_trick.firstOrNull()?.card
+                val callingSuit = callingSuitCard?.substringAfter("_")
+                val hasCallingSuit = callingSuit != null && gs.your_hand.any { it.endsWith("_$callingSuit") }
+                val needsToCut = callingSuit != null && !hasCallingSuit
+
                 // Action buttons
                 if (isMyTurn) {
                     Row(
@@ -159,7 +216,7 @@ fun GameScreen(
                             Text("Play Card")
                         }
 
-                        if (!gs.trump_revealed) {
+                        if (needsToCut && !gs.trump_revealed) {
                             Spacer(modifier = Modifier.width(8.dp))
                             if (gs.trumper_seat == gs.your_seat) {
                                 OutlinedButton(onClick = viewModel::revealTrump) {
@@ -187,6 +244,8 @@ fun GameScreen(
                 ScoreView(
                     scores = gs.scores,
                     playerNames = playerNames,
+                    gamesPlayed = gs.games_played,
+                    onNextGame = viewModel::nextGame,
                 )
             }
 
@@ -213,6 +272,114 @@ fun GameScreen(
 
         Spacer(modifier = Modifier.height(8.dp))
     }
+
+    // Trick winner banner overlay
+    if (uiState.trickWinnerText != null) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Card(
+                modifier = Modifier.padding(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                ),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = uiState.trickWinnerText!!,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        uiState.trickWinnerCards.forEach { (seat, cardId) ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                val pName = playerNames[seat] ?: "P${seat + 1}"
+                                Text(
+                                    text = pName,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (seat == uiState.trickWinnerSeat) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                CardView(cardId = cardId)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // New card drawn banner overlay (shows after trick winner)
+    if (uiState.newCardText != null) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Card(
+                modifier = Modifier.padding(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                ),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = uiState.newCardText!!,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        uiState.newCardCards.forEach { cardId ->
+                            CardView(cardId = cardId)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Trump reveal banner overlay — shows the trump card to everyone
+    if (uiState.trumpRevealCard != null) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Card(
+                modifier = Modifier.padding(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                ),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = "Trump revealed!",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    CardView(cardId = uiState.trumpRevealCard!!)
+                }
+            }
+        }
+    }
+    } // end Box
 }
 
 @Composable
@@ -289,13 +456,21 @@ private fun TrumpSelectionView(
 private fun ScoreView(
     scores: Map<String, Int>,
     playerNames: Map<Int, String>,
+    gamesPlayed: Int = 0,
+    onNextGame: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text("Game Over!", style = MaterialTheme.typography.headlineMedium)
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "Cumulative scores after $gamesPlayed game(s):",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+        )
+        Spacer(modifier = Modifier.height(8.dp))
 
         scores.forEach { (seatStr, points) ->
             val seat = seatStr.toIntOrNull() ?: return@forEach
@@ -309,6 +484,12 @@ private fun ScoreView(
                 Text(name)
                 Text("$points points", color = MaterialTheme.colorScheme.secondary)
             }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Button(onClick = onNextGame) {
+            Text("Next Game")
         }
     }
 }

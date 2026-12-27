@@ -311,6 +311,41 @@ input:focus { border-color: var(--primary); }
   cursor: not-allowed;
 }
 
+.card-new {
+  animation: cardSlideIn 0.6s ease-out;
+}
+
+@keyframes cardSlideIn {
+  0% { transform: translateY(-60px) scale(1.3); opacity: 0; }
+  60% { transform: translateY(5px) scale(1.1); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+.trick-winner-banner {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--surface2);
+  color: white;
+  padding: 16px 32px;
+  border-radius: 12px;
+  font-size: 20px;
+  font-weight: 700;
+  z-index: 1000;
+  border: 2px solid var(--primary);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+  animation: bannerPulse 2.5s ease-in-out;
+}
+
+@keyframes bannerPulse {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+  15% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
+  25% { transform: translate(-50%, -50%) scale(1); }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(0.95); }
+}
+
 .card-facedown {
   width: 60px;
   height: 88px;
@@ -324,6 +359,19 @@ input:focus { border-color: var(--primary); }
   font-size: 14px;
   border: 2px solid #1976d2;
 }
+
+/* Mini trump card shown in header */
+.card-mini {
+  width: 34px;
+  height: 48px;
+  padding: 2px 4px;
+  cursor: default;
+  display: inline-flex;
+  vertical-align: middle;
+}
+.card-mini .suit-symbol { font-size: 14px; }
+.card-mini .rank { font-size: 11px; align-self: flex-start; }
+.card-mini .rank-bottom { display: none; }
 
 /* Hand */
 .hand-area {
@@ -506,7 +554,7 @@ input:focus { border-color: var(--primary); }
 
   <div class="score-bar">
     <div class="score-item">
-      <div class="label">Trumper</div>
+      <div class="label" id="label-trumper">Trumper (T)</div>
       <div class="value" id="score-trumper">0</div>
     </div>
     <div class="score-item">
@@ -514,7 +562,7 @@ input:focus { border-color: var(--primary); }
       <div class="value" id="score-bid">--</div>
     </div>
     <div class="score-item">
-      <div class="label">Opposing</div>
+      <div class="label" id="label-opposing">Opposing</div>
       <div class="value" id="score-opposing">0</div>
     </div>
   </div>
@@ -537,7 +585,10 @@ input:focus { border-color: var(--primary); }
   <div class="score-dialog">
     <h2>Game Over!</h2>
     <div id="score-details"></div>
-    <button class="btn-primary" style="margin-top:16px;" onclick="dismissScore()">OK</button>
+    <div style="display:flex; gap:8px; justify-content:center; margin-top:16px;">
+      <button class="btn-primary" onclick="nextGame()">Next Game</button>
+      <button class="btn-outline" onclick="dismissScore()">Close</button>
+    </div>
   </div>
 </div>
 
@@ -572,8 +623,15 @@ let state = {
   selectedCard: null,
   selectedTrumpSuit: null,
   bidAmount: 150,
+  bidRound: 1,
   timerInterval: null,
+  pingInterval: null,
+  newCards: [],
+  pendingNewCards: [],
+  trickBannerShowing: false,
   timerStart: null,
+  lastGameResult: null,
+  scoreDismissed: false,
 };
 
 // ---- UTILITY ----
@@ -595,8 +653,9 @@ function cardHTML(cardId, opts = {}) {
   const classes = ['card', color];
   if (opts.selected) classes.push('selected');
   if (opts.disabled) classes.push('disabled');
+  if (opts.isNew) classes.push('card-new');
   const clickAttr = opts.onClick ? `onclick="${opts.onClick}"` : '';
-  return `<div class="${classes.join(' ')}" ${clickAttr}>
+  return `<div class="${classes.join(' ')}" ${clickAttr} data-card-id="${cardId}">
     <span class="rank">${rank}</span>
     <span class="suit-symbol">${symbol}</span>
     <span class="rank-bottom">${rank}</span>
@@ -714,6 +773,7 @@ function connectWS() {
   state.ws.onopen = () => {
     connStatus.className = 'connection-status status-connected';
     connStatus.textContent = 'Connected';
+    state.ws.send(JSON.stringify({ action: 'sync' }));
   };
 
   state.ws.onclose = () => {
@@ -742,15 +802,24 @@ function connectWS() {
         $('lobby-status').textContent = `Error: ${data.error}`;
         $('lobby-status').style.color = 'var(--red)';
       } else if (data.trump_revealed) {
-        // Trump was revealed — update display
+        // Trump was revealed — update display and show the trump card to everyone
         if (state.gameState) {
           state.gameState.trump_revealed = true;
           state.gameState.trump_suit = data.suit;
           state.gameState.trump_card = data.trump_card;
           renderGame(state.gameState);
         }
+        showTrumpReveal(data);
+      } else if (data.trick_won) {
+        if (data.game_over) {
+          state.lastGameResult = data;
+        }
+        showTrickWinner(data);
       } else if (data.event === 'turn_timeout') {
         console.log('Turn timeout for seat', data.seat, 'played', data.card_played);
+        if (data.game_over) {
+          state.lastGameResult = data;
+        }
         // game_state will follow, so no explicit action needed here
       } else if (data.event === 'bid_update') {
         if (state.gameState) {
@@ -766,8 +835,9 @@ function connectWS() {
     }
   };
 
-  // Keepalive ping every 15s
-  setInterval(() => {
+  // Keepalive ping every 15s (clear previous interval to avoid leak on reconnect)
+  if (state.pingInterval) clearInterval(state.pingInterval);
+  state.pingInterval = setInterval(() => {
     if (state.ws && state.ws.readyState === WebSocket.OPEN) {
       state.ws.send(JSON.stringify({ action: 'ping' }));
     }
@@ -782,8 +852,34 @@ function wsSend(action, extras = {}) {
 
 // ---- GAME STATE HANDLER ----
 function handleGameState(gs) {
+  // Track new cards drawn from center pile (2-player mode)
+  // But don't animate yet if a trick winner banner is showing
+  const prevHand = (state.gameState && state.gameState.your_hand) || [];
+  const prevPhase = state.gameState && state.gameState.phase;
+  const detectedNewCards = (gs.your_hand || []).filter(c => !prevHand.includes(c));
+  if (state.trickBannerShowing) {
+    state.pendingNewCards = detectedNewCards;
+    state.newCards = [];
+  } else {
+    state.newCards = detectedNewCards;
+    state.pendingNewCards = [];
+  }
+
   state.gameState = gs;
-  console.log('GameState:', gs);
+
+  // Fresh game started (e.g. after "Next Game") — reset local selections
+  if (gs.phase === 'BIDDING' && prevPhase && prevPhase !== 'BIDDING') {
+    state.selectedCard = null;
+    state.selectedTrumpSuit = null;
+    state.bidRound = gs.bid_round || 1;
+    state.bidAmount = gs.bid_min || 150;
+    state.lastGameResult = null;
+    state.scoreDismissed = false;
+    hide('score-overlay');
+  }
+  if (gs.phase !== 'SCORING') {
+    state.scoreDismissed = false;
+  }
 
   // Lobby phase
   if (gs.phase === 'WAITING') {
@@ -827,20 +923,32 @@ function renderGame(gs) {
   $('game-info').textContent = `${gs.game_code || state.gameCode} | Trick ${gs.trick_number || 0}/8`;
   $('phase-label').textContent = gs.phase;
 
-  // Trump display
+  // Trump display — show the actual trump card once revealed
   if (gs.trump_revealed && gs.trump_suit) {
-    $('trump-display').innerHTML = `Trump: <strong style="font-size:18px;">${SUITS[gs.trump_suit]}</strong>`;
+    let miniCard = '';
+    if (gs.trump_card) {
+      const tc = parseCard(gs.trump_card);
+      miniCard = `<span class="card card-mini ${SUIT_COLORS[tc.suit]}">
+        <span class="rank">${tc.rank}</span>
+        <span class="suit-symbol">${SUITS[tc.suit]}</span>
+      </span>`;
+    }
+    $('trump-display').innerHTML = `Trump: ${miniCard}`;
   } else if (gs.trumper_seat !== null && gs.trumper_seat !== undefined) {
     $('trump-display').textContent = 'Trump: Hidden';
   } else {
     $('trump-display').textContent = '';
   }
 
-  // Scores
+  // Scores — show team player names
   const tp = gs.team_tricks_points || {};
   $('score-trumper').textContent = tp.trumper ?? 0;
   $('score-opposing').textContent = tp.opposing ?? 0;
   $('score-bid').textContent = gs.current_bid ? gs.current_bid.amount : '--';
+  const trumperName = getPlayerName(gs, gs.trumper_seat);
+  const opposingNames = (gs.players || []).filter(p => p.seat !== gs.trumper_seat).map(p => p.name).join(', ');
+  $('label-trumper').textContent = `${trumperName} (T)`;
+  $('label-opposing').textContent = opposingNames;
 
   // Timer
   renderTimer(gs);
@@ -872,7 +980,7 @@ function renderGame(gs) {
     case 'SCORING':
       renderScoring(gs);
       area.innerHTML = '<div class="status-text">Game Over!</div>';
-      actions.innerHTML = '';
+      actions.innerHTML = '<button class="btn-primary" onclick="nextGame()">Next Game</button>';
       break;
     default:
       area.innerHTML = `<div class="status-text">${gs.phase}</div>`;
@@ -912,44 +1020,63 @@ function renderHand(gs) {
   const cards = sortHand(gs.your_hand || []);
   const valid = gs.valid_cards || [];
   const isPlayPhase = gs.phase === 'PLAYING' && gs.turn_seat === gs.your_seat;
+  const newCards = state.newCards || [];
 
   hand.innerHTML = cards.map(cardId => {
     const isValid = !isPlayPhase || valid.includes(cardId);
     const isSelected = state.selectedCard === cardId;
+    const isNew = newCards.includes(cardId);
     return cardHTML(cardId, {
       selected: isSelected,
       disabled: isPlayPhase && !isValid,
-      onClick: isValid ? `selectCard('${cardId}')` : ''
+      onClick: isValid ? `selectCard('${cardId}')` : '',
+      isNew: isNew,
     });
   }).join('');
 }
 
 function selectCard(cardId) {
   state.selectedCard = state.selectedCard === cardId ? null : cardId;
-  if (state.gameState) renderHand(state.gameState);
+  if (state.gameState) {
+    renderGame(state.gameState);
+  }
 }
 
 // ---- BIDDING ----
+function bidRoundLabel(round, minBid, maxBid) {
+  if (round === 3) return 'Final Round — 304';
+  if (round === 2) return `Round 2 — bids ${minBid}\u2013${maxBid}`;
+  return `Round 1 — bids ${minBid}\u2013${maxBid}`;
+}
+
 function renderBidding(gs, area, actions) {
   const isMyTurn = gs.bid_turn_seat === gs.your_seat;
+  const round = gs.bid_round || 1;
+  const minBid = gs.bid_min || 150;
+  const maxBid = gs.bid_max || 190;
+
   if (isMyTurn) {
+    // Reset the local bid amount when the round (or its limits) changes
+    if (state.bidRound !== round || state.bidAmount < minBid || state.bidAmount > maxBid) {
+      state.bidRound = round;
+      state.bidAmount = minBid;
+    }
+    const canAdjust = maxBid > minBid;
     area.innerHTML = `<div class="bid-panel">
-      <div class="subtitle">Your Bid</div>
+      <div class="subtitle">${bidRoundLabel(round, minBid, maxBid)}</div>
       <div class="bid-amount" id="bid-display">${state.bidAmount}</div>
-      <div class="bid-controls">
+      ${canAdjust ? `<div class="bid-controls">
         <button class="btn-outline btn-small" onclick="changeBid(-10)">-10</button>
         <button class="btn-outline btn-small" onclick="changeBid(10)">+10</button>
-      </div>
+      </div>` : ''}
     </div>`;
-    const minBid = gs.current_bid ? gs.current_bid.amount + 10 : 150;
-    if (state.bidAmount < minBid) state.bidAmount = minBid;
     actions.innerHTML = `
       <button class="btn-primary" onclick="placeBid()">Bid ${state.bidAmount}</button>
       <button class="btn-outline" onclick="passBid()">Pass</button>
     `;
   } else {
     const bidder = getPlayerName(gs, gs.bid_turn_seat);
-    area.innerHTML = `<div class="status-text">Waiting for ${bidder} to bid...</div>`;
+    area.innerHTML = `<div class="status-text">${bidRoundLabel(round, minBid, maxBid)}<br>Waiting for ${bidder} to bid...</div>`;
     if (gs.current_bid) {
       area.innerHTML += `<div style="text-align:center;margin-top:8px;">Current bid: <strong>${gs.current_bid.amount}</strong> by ${getPlayerName(gs, gs.current_bid.seat)}</div>`;
     }
@@ -959,8 +1086,9 @@ function renderBidding(gs, area, actions) {
 
 function changeBid(delta) {
   const gs = state.gameState;
-  const minBid = gs && gs.current_bid ? gs.current_bid.amount + 10 : 150;
-  state.bidAmount = Math.max(minBid, Math.min(304, state.bidAmount + delta));
+  const minBid = (gs && gs.bid_min) || 150;
+  const maxBid = (gs && gs.bid_max) || 190;
+  state.bidAmount = Math.max(minBid, Math.min(maxBid, state.bidAmount + delta));
   const el = document.getElementById('bid-display');
   if (el) el.textContent = state.bidAmount;
   const btns = $('action-buttons');
@@ -1066,20 +1194,30 @@ function renderPlaying(gs, area, actions) {
   html += '</div>';
   area.innerHTML = html;
 
-  const isMyTurn = gs.turn_seat === gs.your_seat;
-  if (isMyTurn) {
-    let btns = '';
-    btns += `<button class="btn-primary" onclick="playCard()" ${state.selectedCard ? '' : 'disabled'}>Play Card</button>`;
-    if (gs.trumper_seat !== gs.your_seat && !gs.trump_revealed) {
-      btns += `<button class="btn-outline btn-small" onclick="askTrump()">Ask Trump</button>`;
+    const isMyTurn = gs.turn_seat === gs.your_seat;
+    console.log('renderPlaying: isMyTurn:', isMyTurn, 'turn:', gs.turn_seat, 'me:', gs.your_seat);
+    if (isMyTurn) {
+      const callingSuit = getCallingSuit(gs);
+      const hasCallingSuit = callingSuit && hasSuitInHand(gs, callingSuit);
+      let btns = '';
+
+      // Always show Play Card if it's my turn
+      btns += `<button class="btn-primary" onclick="playCard()" ${state.selectedCard ? '' : 'disabled'}>Play Card</button>`;
+
+      // Ask Trump: only if non-trumper, trump hidden, trick begun, and no calling-suit cards
+      if (gs.trumper_seat !== gs.your_seat && !gs.trump_revealed && callingSuit && !hasCallingSuit) {
+        btns += `<button class="btn-outline btn-small" onclick="askTrump()">Ask Trump</button>`;
+      }
+
+      // Reveal Trump: only if trumper, trump hidden, trick begun, and no calling-suit cards
+      if (gs.trumper_seat === gs.your_seat && !gs.trump_revealed && callingSuit && !hasCallingSuit) {
+        btns += `<button class="btn-outline btn-small" onclick="revealTrump()">Reveal Trump</button>`;
+      }
+
+      actions.innerHTML = btns;
+    } else {
+      actions.innerHTML = `<div class="status-text">Waiting for ${getPlayerName(gs, gs.turn_seat)}...</div>`;
     }
-    if (gs.trumper_seat === gs.your_seat && !gs.trump_revealed) {
-      btns += `<button class="btn-outline btn-small" onclick="revealTrump()">Reveal Trump</button>`;
-    }
-    actions.innerHTML = btns;
-  } else {
-    actions.innerHTML = `<div class="status-text">Waiting for ${getPlayerName(gs, gs.turn_seat)}...</div>`;
-  }
 }
 
 function playCard() {
@@ -1092,11 +1230,84 @@ function playCard() {
 function askTrump() { wsSend('ask_trump'); }
 function revealTrump() { wsSend('reveal_trump'); }
 
+function showTrickWinner(data) {
+  const gs = state.gameState;
+  if (!gs) return;
+  const winnerName = getPlayerName(gs, data.winner_seat);
+  const banner = document.createElement('div');
+  banner.className = 'trick-winner-banner';
+
+  let cardsHtml = '';
+  (data.trick_cards || []).forEach(tc => {
+    const pName = getPlayerName(gs, tc.seat);
+    const isWinner = tc.seat === data.winner_seat;
+    cardsHtml += `<div style="display:flex;flex-direction:column;align-items:center;margin:0 6px;${isWinner ? 'border:2px solid var(--green);border-radius:8px;padding:4px;' : ''}">
+      <span style="font-size:11px;opacity:0.8;">${pName}</span>
+      ${cardHTML(tc.card, { selected: isWinner })}
+    </div>`;
+  });
+
+  banner.innerHTML = `<div style="text-align:center;">
+    <div style="margin-bottom:8px;">${winnerName} won this turn! (+${data.trick_points} pts)</div>
+    <div style="display:flex;justify-content:center;align-items:flex-end;">${cardsHtml}</div>
+  </div>`;
+  document.body.appendChild(banner);
+  state.trickBannerShowing = true;
+
+  setTimeout(() => {
+    banner.remove();
+    state.trickBannerShowing = false;
+
+    // Show new card notification after trick winner banner
+    if (state.pendingNewCards && state.pendingNewCards.length > 0) {
+      state.newCards = state.pendingNewCards;
+      state.pendingNewCards = [];
+      showNewCardNotification(state.newCards);
+      if (state.gameState) renderGame(state.gameState);
+    }
+  }, 2500);
+}
+
+function showNewCardNotification(cards) {
+  const banner = document.createElement('div');
+  banner.className = 'trick-winner-banner';
+  let cardsHtml = '';
+  cards.forEach(cardId => {
+    cardsHtml += cardHTML(cardId, { isNew: true });
+  });
+  banner.innerHTML = `<div style="text-align:center;">
+    <div style="margin-bottom:8px;">New card drawn!</div>
+    <div style="display:flex;justify-content:center;">${cardsHtml}</div>
+  </div>`;
+  document.body.appendChild(banner);
+  setTimeout(() => banner.remove(), 2500);
+}
+
 // ---- SCORING ----
 function renderScoring(gs) {
-  show('score-overlay');
   const details = $('score-details');
   let html = '';
+
+  const result = state.lastGameResult;
+  if (result) {
+    if (result.spoilt) {
+      html += `<div style="color: var(--orange); margin-bottom: 12px;">Spoilt trump \u2014 game void. No points awarded.</div>`;
+    } else {
+      const trumperName = getPlayerName(gs, gs.trumper_seat);
+      if (result.trumper_won) {
+        html += `<div style="color: var(--green); margin-bottom: 12px;">
+          ${trumperName}'s team made ${result.trumper_points} pts and won the game (bid ${result.bid})!<br>
+          Team members get +${result.points_awarded} points each.
+        </div>`;
+      } else {
+        html += `<div style="color: var(--red); margin-bottom: 12px;">
+          ${trumperName}'s team made only ${result.trumper_points} pts and lost the game (bid ${result.bid}).<br>
+          Opponents get +${result.points_awarded} points each.
+        </div>`;
+      }
+    }
+  }
+
   (gs.players || []).forEach(p => {
     const score = (gs.scores || {})[String(p.seat)] || 0;
     html += `<div class="score-row">
@@ -1104,20 +1315,51 @@ function renderScoring(gs) {
       <strong>${score}</strong>
     </div>`;
   });
-  const tp = gs.team_tricks_points || {};
-  html += `<div style="margin-top:12px; color: var(--text-muted);">
-    Trumper: ${tp.trumper ?? 0} pts | Opposing: ${tp.opposing ?? 0} pts
-  </div>`;
+  html += `<div style="margin-top:12px; color: var(--text-muted);">Games played: ${gs.games_played || 0} \u00b7 cumulative scores above</div>`;
   details.innerHTML = html;
+
+  if (!state.scoreDismissed) show('score-overlay');
 }
 
-function dismissScore() { hide('score-overlay'); }
+function dismissScore() {
+  state.scoreDismissed = true;
+  hide('score-overlay');
+}
+
+function nextGame() {
+  wsSend('next_game');
+}
+
+function showTrumpReveal(data) {
+  const banner = document.createElement('div');
+  banner.className = 'trick-winner-banner';
+  const cardHtml = data.trump_card ? cardHTML(data.trump_card) : '';
+  const suitSymbol = data.suit && SUITS[data.suit] ? SUITS[data.suit] : '';
+  banner.innerHTML = `<div style="text-align:center;">
+    <div style="margin-bottom:8px;">Trump revealed: ${suitSymbol}</div>
+    <div style="display:flex;justify-content:center;">${cardHtml}</div>
+  </div>`;
+  document.body.appendChild(banner);
+  setTimeout(() => banner.remove(), 2500);
+}
 
 // ---- HELPERS ----
 function getPlayerName(gs, seat) {
   if (seat === null || seat === undefined) return '???';
   const p = (gs.players || []).find(pl => pl.seat === seat);
   return p ? p.name : `Seat ${seat + 1}`;
+}
+
+function getCallingSuit(gs) {
+  if (gs.current_trick && gs.current_trick.length > 0) {
+    const c = parseCard(gs.current_trick[0].card);
+    return c.suit;
+  }
+  return null;
+}
+
+function hasSuitInHand(gs, suit) {
+  return (gs.your_hand || []).some(c => parseCard(c).suit === suit);
 }
 </script>
 </body>

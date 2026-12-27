@@ -32,9 +32,13 @@ def get_valid_cards(state: GameState, seat: int) -> list[Card]:
     if same_suit:
         return same_suit
 
-    # No cards in calling suit — can play anything
-    # (Cutting logic is handled in play_card validation, not here.
-    #  Player can choose to cut with trump or discard.)
+    # No cards in calling suit
+    if not state.trump_revealed and state.trump_suit is not None:
+        # Exclude trump cards when trump is hidden — player must reveal/ask first
+        non_trump = [c for c in hand if c.suit != state.trump_suit]
+        if non_trump:
+            return non_trump
+        # Only trump cards — player must reveal trump to proceed
     return list(hand)
 
 
@@ -133,6 +137,9 @@ def _resolve_trick(state: GameState) -> dict:
     trick_points = sum(tc.card.points for tc in state.current_trick)
     trick_cards = [tc.card for tc in state.current_trick]
 
+    # Capture played cards before clearing (for client display)
+    played_cards = [{"seat": tc.seat, "card": tc.card.id} for tc in state.current_trick]
+
     # Add cards to winner's trick pile
     if winner_seat not in state.tricks_won:
         state.tricks_won[winner_seat] = []
@@ -145,6 +152,7 @@ def _resolve_trick(state: GameState) -> dict:
         "trick_won": True,
         "winner_seat": winner_seat,
         "trick_points": trick_points,
+        "trick_cards": played_cards,
     }
 
     # 2-player: draw cards from center pile after trick

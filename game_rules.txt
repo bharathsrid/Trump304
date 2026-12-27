@@ -85,37 +85,47 @@ themselves in 2/3-player) can win, assuming they get to choose the
 trump suit. The highest bidder becomes the "trumper" and chooses the
 trump suit.
 
-Bidding rules:
-- Bids must be in multiples of 10.
-- Minimum bid is 150 (more than half of 304).
-- Each player may bid only once (with exceptions below).
-- A player may pass instead of bidding. A pass still counts as that
-  player's one bid.
-- A player may NOT overbid their own partner, unless an opponent has
-  already overbid that partner.
-- If no one bids, the dealer is forced to bid the minimum (150).
+Bidding happens in three rounds:
 
-Special bids (200 and above):
-- If no bid of 200+ has been placed yet, a player making a bid of
-  200+ is allowed to:
-  (a) Overbid their own partner.
-  (b) Make a second bid (if they already bid or passed once).
-- Even with a 200+ bid, you may NOT overbid yourself unless someone
-  else has overbid you first.
+  Round 1 (150-190):
+  - Each player, in clockwise order from the dealer's left, may bid
+    once between 150 and 190 (multiples of 10) or pass.
+  - A bid must exceed any earlier bid in the same round.
+  - A player may NOT overbid their own partner in this round, unless
+    an opponent has already overbid that partner.
+  - If no one bids at all, the dealer is forced to bid 150.
 
-Scoring table (tokens won/lost per game):
+  Round 2 (200-300):
+  - A second round of bidding then starts at 200. Again going around
+    clockwise from the dealer's left, each player may bid once
+    between 200 and 300 (multiples of 10) or pass — even players who
+    passed or bid in round 1.
+  - A round-2 bid must exceed any earlier bid in round 2.
+  - Bidding 300 ends round 2 immediately (it cannot be raised).
+
+  Round 3 (304) — final round:
+  - The final round happens ONLY if at least one bid was placed in
+    round 2. If everyone passed round 2, there is no round 3 and the
+    round-1 result stands.
+  - Going around clockwise from the dealer's left, each player may
+    bid exactly 304 or pass. The first player to bid 304 becomes the
+    trumper immediately.
+  - If everyone passes round 3, the round-2 result stands.
+
+Scoring table (points won/lost per game):
 
   Bid Range     | Trumper Wins  | Trumper Loses
   ------------- | ------------- | ------------------------------------------
-  150 - 190     | 5 tokens      | Opposing team gets 3 tokens
-  200 - 300     | 6 tokens      | Opposing team gets 5 tokens
-  304           | 10 tokens     | Opposing team gets 7 tokens
+  150 - 190     | 5 points      | EACH opponent gets 3 points
+  200 - 300     | 6 points      | EACH opponent gets 5 points
+  304           | 9 points      | EACH opponent gets 6 points
 
   In a 3-player game, when the trumper loses, EACH of the two
-  opposing players receives the listed token amount individually.
+  opposing players receives the listed point amount individually.
 
 Overall match: Players play unlimited games, tracking cumulative
-token scores. Players can stop at any time.
+point scores across games (scores carry over to each next game).
+Players can stop at any time.
 
 
 2.4 The Trump

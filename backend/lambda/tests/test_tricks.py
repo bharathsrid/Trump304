@@ -71,6 +71,25 @@ def test_can_play_any_card_when_no_suit():
         Card(Suit.CLUBS, Rank.ACE),
     ]
     valid = get_valid_cards(state, 2)
+    # Trump is hidden, so trump cards (hearts) are excluded from valid list
+    # Only non-trump card (A_clubs) is valid
+    assert len(valid) == 1
+    assert valid[0].suit == Suit.CLUBS
+
+
+def test_trump_cards_excluded_when_hidden_no_suit():
+    state = _make_playing_game()
+    state.current_trick.append(TrickCard(
+        seat=1, card=Card(Suit.SPADES, Rank.JACK),
+    ))
+    state.turn_seat = 2
+    p2 = state.get_player_by_seat(2)
+    p2.hand = [
+        Card(Suit.HEARTS, Rank.JACK),  # trump card
+        Card(Suit.HEARTS, Rank.NINE),  # trump card
+    ]
+    valid = get_valid_cards(state, 2)
+    # Only trump cards, but trump is hidden — still return all (player must reveal)
     assert len(valid) == 2
 
 

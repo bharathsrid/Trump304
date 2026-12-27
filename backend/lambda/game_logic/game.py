@@ -10,7 +10,7 @@ from typing import Optional
 
 from .models import GameState, GamePhase, Player, Card, Suit
 from .deck import deal
-from .bidding import start_bidding, validate_bid, place_bid, get_scoring_points
+from .bidding import start_bidding, validate_bid, place_bid, get_scoring_points, get_bid_limits
 from .trump import (
     validate_trump_selection, select_trump,
     validate_card_exchange, exchange_cards, skip_exchange,
@@ -19,6 +19,7 @@ from .trump import (
 from .tricks import (
     validate_play, play_card, auto_play,
     calculate_team_points, check_spoilt_trump, get_valid_cards,
+    get_calling_suit,
 )
 
 
@@ -165,7 +166,6 @@ def handle_play_card(state: GameState, seat: int, card_id: str) -> tuple[bool, d
         return False, {"error": "Invalid card"}
 
     # Determine if this is a cut attempt
-    from .tricks import get_calling_suit
     calling_suit = get_calling_suit(state)
     wants_to_cut = (
         calling_suit is not None
@@ -305,6 +305,7 @@ def next_game(state: GameState) -> tuple[bool, str]:
     state.bids = []
     state.current_bid = None
     state.bid_turn_seat = None
+    state.bid_round = 1
     state.trumper_seat = None
     state.trump_suit = None
     state.trump_card = None
@@ -367,6 +368,8 @@ def get_player_view(state: GameState, seat: int) -> dict:
     # Bidding turn indicator
     if state.phase == GamePhase.BIDDING:
         view["bid_turn_seat"] = state.bid_turn_seat
+        view["bid_round"] = state.bid_round
+        view["bid_min"], view["bid_max"] = get_bid_limits(state)
 
     # Points won by each team (visible to all)
     trumper_team = set(state.get_trumper_team_seats())

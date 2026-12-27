@@ -36,11 +36,12 @@ fun HandView(
         horizontalArrangement = Arrangement.spacedBy((-20).dp),
     ) {
         sortedCards.forEach { cardId ->
+            val isPlayable = validCards.isEmpty() || cardId in validCards
             CardView(
                 cardId = cardId,
                 isSelected = cardId == selectedCard,
-                isPlayable = validCards.isEmpty() || cardId in validCards,
-                onClick = { onCardClick(cardId) },
+                isPlayable = isPlayable,
+                onClick = if (isPlayable) { { onCardClick(cardId) } } else null,
             )
         }
     }

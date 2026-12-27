@@ -55,6 +55,7 @@ class WebSocketClient @Inject constructor() {
                 Log.d("WebSocket", "Connected")
                 reconnectAttempts = 0
                 _connectionState.trySend(ConnectionState.CONNECTED)
+                webSocket.send("{\"action\":\"sync\"}")
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {

@@ -1,0 +1,6 @@
+trump actual card need not be pinned, show while revelaing
+once trup asked or revelard in that hand you are obligated to play trump
+if someone else play higher trump on that roung, they win the round
+new bug - on mobile - when I select a card to play - it immeditely sits back in its palce 
+score should continued to be shown after the game to keep track.
+revealed trump after the reveal should only show suite, not the card per se

@@ -31,7 +31,8 @@ fun CardView(
         else -> "?"
     }
     val isRed = suit == "hearts" || suit == "diamonds"
-    val cardColor = if (isRed) Color(0xFFE53935) else Color.Black
+    val cardColor = if (isRed) Color(0xFFD32F2F) else Color(0xFF212121)
+    val borderColor = if (isRed) Color(0xFFE53935) else Color(0xFF424242)
 
     val elevation = if (isSelected) 8.dp else 2.dp
     val yOffset = if (isSelected) (-12).dp else 0.dp
@@ -50,7 +51,7 @@ fun CardView(
             containerColor = if (isPlayable) Color.White else Color(0xFFE0E0E0),
         ),
         border = if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.secondary)
-        else BorderStroke(1.dp, Color.Gray),
+        else BorderStroke(1.dp, borderColor),
         elevation = CardDefaults.cardElevation(defaultElevation = elevation),
     ) {
         Column(
@@ -62,13 +63,13 @@ fun CardView(
         ) {
             Text(
                 text = rank,
-                fontSize = 16.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 color = cardColor,
             )
             Text(
                 text = suitSymbol,
-                fontSize = 24.sp,
+                fontSize = 22.sp,
                 color = cardColor,
             )
             Text(

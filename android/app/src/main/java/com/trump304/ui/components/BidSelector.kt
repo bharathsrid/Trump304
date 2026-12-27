@@ -13,6 +13,8 @@ fun BidSelector(
     currentBid: Int?,
     bidAmount: Int,
     minBid: Int = 150,
+    maxBid: Int = 190,
+    bidRound: Int = 1,
     isMyTurn: Boolean,
     onBidChanged: (Int) -> Unit,
     onBid: () -> Unit,
@@ -20,10 +22,23 @@ fun BidSelector(
     modifier: Modifier = Modifier,
     error: String? = null,
 ) {
+    val roundLabel = when (bidRound) {
+        2 -> "Round 2 \u2014 bids $minBid\u2013$maxBid"
+        3 -> "Final Round \u2014 bid 304"
+        else -> "Round 1 \u2014 bids $minBid\u2013$maxBid"
+    }
+
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Text(
+            text = roundLabel,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.secondary,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+
         if (currentBid != null) {
             Text(
                 text = "Current bid: $currentBid",
@@ -46,26 +61,28 @@ fun BidSelector(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Button(
-                    onClick = { onBidChanged((bidAmount - 10).coerceAtLeast(minBid)) },
-                    enabled = bidAmount > minBid,
+            if (maxBid > minBid) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("-10")
+                    Button(
+                        onClick = { onBidChanged((bidAmount - 10).coerceAtLeast(minBid)) },
+                        enabled = bidAmount > minBid,
+                    ) {
+                        Text("-10")
+                    }
+
+                    Button(
+                        onClick = { onBidChanged((bidAmount + 10).coerceAtMost(maxBid)) },
+                        enabled = bidAmount < maxBid,
+                    ) {
+                        Text("+10")
+                    }
                 }
 
-                Button(
-                    onClick = { onBidChanged((bidAmount + 10).coerceAtMost(304)) },
-                    enabled = bidAmount < 304,
-                ) {
-                    Text("+10")
-                }
+                Spacer(modifier = Modifier.height(16.dp))
             }
-
-            Spacer(modifier = Modifier.height(16.dp))
 
             Row(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -75,7 +92,7 @@ fun BidSelector(
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                     ),
-                    enabled = bidAmount >= minBid,
+                    enabled = bidAmount >= minBid && bidAmount <= maxBid,
                 ) {
                     Text("Bid $bidAmount")
                 }

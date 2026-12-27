@@ -128,9 +128,10 @@ class Player:
 class Bid:
     seat: int
     amount: Optional[int]  # None = pass
+    round: int = 1  # bidding round (1: 150-190, 2: 200-300, 3: 304)
 
     def to_dict(self) -> dict:
-        return {"seat": self.seat, "amount": self.amount}
+        return {"seat": self.seat, "amount": self.amount, "round": self.round}
 
 
 @dataclass
@@ -158,6 +159,7 @@ class GameState:
     bids: list[Bid] = field(default_factory=list)
     current_bid: Optional[Bid] = None
     bid_turn_seat: Optional[int] = None
+    bid_round: int = 1  # 1: 150-190, 2: 200-300, 3: 304
 
     # Trump
     trumper_seat: Optional[int] = None
